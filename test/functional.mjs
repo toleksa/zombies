@@ -8,7 +8,10 @@ const browser = await puppeteer.launch({
 const page = await browser.newPage();
 await page.setViewport({ width: 1280, height: 720 });
 const errors = [];
-page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+page.on('console', (m) => {
+  // ignore the container's audio-backend complaint (no sound device in CI)
+  if (m.type() === 'error' && !/AudioContext/.test(m.text())) errors.push('console: ' + m.text());
+});
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 page.on('response', (r) => { if (r.status() === 404) errors.push('404: ' + r.url()); });
 
@@ -42,15 +45,22 @@ async function faceTo(x, z, tx, tz) {
 await page.goto(URL, { waitUntil: 'networkidle0' });
 await page.click('#btn-play');
 await wait(500);
+// wait for pointer lock so the first interaction isn't dropped
+for (let i = 0; i < 50 && !(await page.evaluate(() => !!document.pointerLockElement)); i++) await wait(100);
+const officeDoorTarget = () => page.evaluate(() =>
+  window.__re2.world.doors.find((d) => d.label === 'Office door').target);
 check('game starts', await page.evaluate(() => window.__re2.state.running));
 
 /* 1. Door open/close */
 await faceTo(-0.4, 10.5, -1.5, 10.5);
 await page.keyboard.press('KeyE'); await wait(300);
-check('office door opens', await page.evaluate(() => window.__re2.world.doors[0].target === 1));
+check('office door opens', await officeDoorTarget() === 1);
 await page.keyboard.press('KeyE'); await wait(300);
-check('office door closes', await page.evaluate(() => window.__re2.world.doors[0].target === 0));
-await page.evaluate(() => { window.__re2.world.toggleDoor(window.__re2.world.doors[0], true); });
+check('office door closes', await officeDoorTarget() === 0);
+await page.evaluate(() => {
+  const g = window.__re2;
+  g.world.toggleDoor(g.world.doors.find((d) => d.label === 'Office door'), true);
+});
 
 /* 2. Key pickup */
 await faceTo(-5, 10.5, -6, 10.5);
