@@ -7,7 +7,7 @@ A complete, playable browser clone of the **Resident Evil 2 Remake (2019)** feel
 ## How to run
 
 ```bash
-cd ResidentEvil
+cd zombies
 npm install
 npm run dev
 ```
