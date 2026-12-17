@@ -97,9 +97,12 @@ class Zombie {
   }
 
   checkLOS(player) {
+    // NOTE: must not touch the shared `tmp`/`tmp2` temps — update() keeps the
+    // chase direction in `tmp` across this call (issue #6: clobbering it made
+    // chasing zombies drift upward and move in the wrong direction).
     const from = this.headPos.clone();
-    const to = tmp.copy(player.pos).setY(1.55);
-    const dir = to.clone().sub(from);
+    const to = new THREE.Vector3(player.pos.x, 1.55, player.pos.z);
+    const dir = to.sub(from);
     const dist = dir.length();
     dir.normalize();
     const ray = new THREE.Raycaster(from, dir, 0.2, dist - 0.3);
