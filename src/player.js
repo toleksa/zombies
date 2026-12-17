@@ -132,7 +132,9 @@ export class Player {
     const ax = (input.keys.has('KeyD') ? 1 : 0) - (input.keys.has('KeyA') ? 1 : 0);
     const az = (input.keys.has('KeyW') ? 1 : 0) - (input.keys.has('KeyS') ? 1 : 0);
     if (ax || az) {
-      move.addScaledVector(f, az).addScaledVector(r, ax).normalize();
+      // right vector points to the camera's left side, so negate for strafing
+      // (issue #1: D went left, A went right)
+      move.addScaledVector(f, az).addScaledVector(r, -ax).normalize();
     }
 
     if (input.shiftPressed && move.lengthSq() > 0) this.tryDodge(move);
