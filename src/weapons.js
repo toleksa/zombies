@@ -146,7 +146,7 @@ export class Weapons {
     raycaster.far = 40;
 
     const zHits = raycaster.intersectObjects(this.zombies.groups(), true)
-      .filter(h => h.object.userData.zombie && h.object.userData.zombie.alive && h.object.userData.part);
+      .filter(h => h.object.userData.zombie && h.object.userData.zombie.alive);
     const wHits = raycaster.intersectObjects(this.world.occluders, false);
 
     let endPos = origin.clone().addScaledVector(d, 40);
@@ -156,12 +156,13 @@ export class Weapons {
     if (hitZ && (!hitW || hitZ.distance < hitW.distance)) {
       endPos = hitZ.point.clone();
       const z = hitZ.object.userData.zombie;
-      const crit = hitZ.object.userData.part === 'head';
+      const part = hitZ.object.userData.part || z.partAt(hitZ);
+      const crit = part === 'head';
       // shotgun pellets lose energy with distance: full damage up close,
       // reduced further out (issue #7 — multiple spreading particles).
       let dmg = this.def.dmg;
       if (shot) dmg *= THREE.MathUtils.clamp(1 - Math.max(0, hitZ.distance - 4) / 12, 0.35, 1);
-      const killed = z.takeHit(dmg, hitZ.object.userData.part, {});
+      const killed = z.takeHit(dmg, part, {});
       if (crit) {
         audio.criticalPing();
         this.ui.popup('CRITICAL HIT');

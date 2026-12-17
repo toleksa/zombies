@@ -31,6 +31,7 @@ class Zombie {
     this.speed = this.boss ? 1.05 : this.crawler ? 1.0 + Math.random() * 0.3 : 0.8 + Math.random() * 0.4;
     this.chaseSpeed = this.boss ? 2.3 : this.crawler ? 1.6 : 2.05;
     this.radius = this.boss ? 0.5 : 0.35;
+    this.model = opts.model || null;
     this.build();
     this.group.position.copy(pos);
     this.group.rotation.y = Math.random() * Math.PI * 2;
@@ -39,38 +40,62 @@ class Zombie {
   build() {
     const g = new THREE.Group();
     const s = this.crawler ? 0.72 : 1;
-    const skin = new THREE.MeshStandardMaterial({ color: this.boss ? 0x9a7a5c : 0x8a9070, roughness: 1 });
-    const cloth = new THREE.MeshStandardMaterial({ color: this.boss ? 0x46322a : this.crawler ? 0x4a4436 : 0x39424e, roughness: 1 });
-    const dark = new THREE.MeshStandardMaterial({ color: 0x22262b, roughness: 1 });
-    this.mats = [skin, cloth, dark];
+    this.mats = [];
+    this.flashMat = null;
 
-    const B = (w, h, d, mat, x, y, z) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w * s, h * s, d * s), mat);
-      m.position.set(x * s, y * s, z * s);
-      return m;
-    };
+    if (this.model) {
+      // baked high-quality model: clone the normalized template
+      this.torso = new THREE.Group();
+      g.add(this.torso);
+      const clone = this.model.clone(true);
+      let mesh = null;
+      clone.traverse((o) => {
+        if (!o.isMesh) return;
+        o.material = o.material.clone();
+        if (!this.flashMat) this.flashMat = o.material;
+        o.userData.zombie = this;
+        if (!mesh) mesh = o;
+      });
+      this.modelMesh = mesh;
+      this.torso.scale.setScalar(s);
+      this.torso.add(clone);
+      this.hasRig = false;
+    } else {
+      // procedural blocky fallback
+      this.hasRig = true;
+      const skin = new THREE.MeshStandardMaterial({ color: this.boss ? 0x9a7a5c : 0x8a9070, roughness: 1 });
+      const cloth = new THREE.MeshStandardMaterial({ color: this.boss ? 0x46322a : this.crawler ? 0x4a4436 : 0x39424e, roughness: 1 });
+      const dark = new THREE.MeshStandardMaterial({ color: 0x22262b, roughness: 1 });
+      this.mats = [skin, cloth, dark];
 
-    this.legL = B(0.16, 0.85, 0.18, dark, -0.11, 0.425, 0);
-    this.legR = B(0.16, 0.85, 0.18, dark, 0.11, 0.425, 0);
-    this.legL.userData.part = 'legs'; this.legL.userData.zombie = this;
-    g.add(this.legL); g.add(this.legR);
+      const B = (w, h, d, mat, x, y, z) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w * s, h * s, d * s), mat);
+        m.position.set(x * s, y * s, z * s);
+        return m;
+      };
 
-    this.torso = B(0.44, 0.62, 0.26, cloth, 0, 1.16, 0);
-    this.torso.userData.part = 'body'; this.torso.userData.zombie = this;
-    g.add(this.torso);
+      this.legL = B(0.16, 0.85, 0.18, dark, -0.11, 0.425, 0);
+      this.legR = B(0.16, 0.85, 0.18, dark, 0.11, 0.425, 0);
+      this.legL.userData.part = 'legs'; this.legL.userData.zombie = this;
+      g.add(this.legL); g.add(this.legR);
 
-    this.head = B(0.22, 0.24, 0.22, skin, 0, 1.6, 0);
-    this.head.userData.part = 'head'; this.head.userData.zombie = this;
-    g.add(this.head);
-    // dirty hair patch
-    const hair = B(0.23, 0.08, 0.23, dark, 0, 1.72, 0); g.add(hair);
+      this.torso = B(0.44, 0.62, 0.26, cloth, 0, 1.16, 0);
+      this.torso.userData.part = 'body'; this.torso.userData.zombie = this;
+      g.add(this.torso);
 
-    this.armLP = new THREE.Group(); this.armLP.position.set(-0.29 * s, 1.42 * s, 0); g.add(this.armLP);
-    this.armRP = new THREE.Group(); this.armRP.position.set(0.29 * s, 1.42 * s, 0); g.add(this.armRP);
-    const armL = B(0.12, 0.58, 0.14, cloth, 0, -0.29, 0); this.armLP.add(armL);
-    const armR = B(0.12, 0.58, 0.14, cloth, 0, -0.29, 0); this.armRP.add(armR);
-    if (this.crawler) {
-      this.armLP.rotation.x = -0.9; this.armRP.rotation.x = -0.9;
+      this.head = B(0.22, 0.24, 0.22, skin, 0, 1.6, 0);
+      this.head.userData.part = 'head'; this.head.userData.zombie = this;
+      g.add(this.head);
+      // dirty hair patch
+      const hair = B(0.23, 0.08, 0.23, dark, 0, 1.72, 0); g.add(hair);
+
+      this.armLP = new THREE.Group(); this.armLP.position.set(-0.29 * s, 1.42 * s, 0); g.add(this.armLP);
+      this.armRP = new THREE.Group(); this.armRP.position.set(0.29 * s, 1.42 * s, 0); g.add(this.armRP);
+      const armL = B(0.12, 0.58, 0.14, cloth, 0, -0.29, 0); this.armLP.add(armL);
+      const armR = B(0.12, 0.58, 0.14, cloth, 0, -0.29, 0); this.armRP.add(armR);
+      if (this.crawler) {
+        this.armLP.rotation.x = -0.9; this.armRP.rotation.x = -0.9;
+      }
     }
 
     // blob shadow
@@ -88,14 +113,39 @@ class Zombie {
       const eyeMat = new THREE.MeshStandardMaterial({
         color: 0x1a0500, emissive: 0xff4422, emissiveIntensity: 1.8, roughness: 0.5,
       });
-      const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.032, 0.02), eyeMat);
-      eyeL.position.set(-0.052, 0.035, 0.112);
-      const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.032, 0.02), eyeMat);
-      eyeR.position.set(0.052, 0.035, 0.112);
-      this.head.add(eyeL); this.head.add(eyeR);
+      if (this.hasRig) {
+        const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.032, 0.02), eyeMat);
+        eyeL.position.set(-0.052, 0.035, 0.112);
+        const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.032, 0.02), eyeMat);
+        eyeR.position.set(0.052, 0.035, 0.112);
+        this.head.add(eyeL); this.head.add(eyeR);
+      } else {
+        this.addBossEyes(this.torso.children[0], eyeMat);
+      }
     }
     this.scene.add(g);
-    this.hitMeshes = [this.head, this.torso, this.legL];
+    this.hitMeshes = this.hasRig ? [this.head, this.torso, this.legL] : [this.modelMesh];
+  }
+
+  // glow the boss eyes at the baked model's eye anchors (exported as empties)
+  addBossEyes(clone, eyeMat) {
+    const el = clone.getObjectByName('eyeL');
+    const er = clone.getObjectByName('eyeR');
+    if (!el || !er) return;
+    for (const e of [el, er]) {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 8), eyeMat);
+      m.position.copy(e.position);
+      e.parent.add(m);
+    }
+  }
+
+  // the baked mesh has no per-part nodes: derive the hit part from local height
+  partAt(hit) {
+    const local = this.torso.worldToLocal(hit.point.clone());
+    const h = local.y / 1.8;
+    if (h > 0.82) return 'head';
+    if (h < 0.38) return 'legs';
+    return 'body';
   }
 
   get pos() { return this.group.position; }
@@ -141,8 +191,9 @@ class Zombie {
     const crit = part === 'head';
     this.hp -= crit ? dmg * 2.5 : dmg;
     audio.zombieHit();
-    // flash the hit part
-    const mat = part === 'head' ? this.mats[0] : (part === 'legs' ? this.mats[2] : this.mats[1]);
+    // flash the hit part (baked model: single cloned material per zombie)
+    const mat = this.flashMat ||
+      (part === 'head' ? this.mats[0] : (part === 'legs' ? this.mats[2] : this.mats[1]));
     const orig = mat.emissive ? mat.emissive.getHex() : 0;
     mat.emissive.setHex(0x661111);
     setTimeout(() => { if (mat.emissive) mat.emissive.setHex(orig); }, 140);
@@ -281,6 +332,7 @@ class Zombie {
   }
 
   animate(dt, chasing) {
+    if (!this.hasRig) { this.animateModel(chasing); return; }
     const swing = Math.sin(this.walkT) * (chasing ? 0.55 : 0.3);
     this.legL.rotation.x = swing;
     this.legR.rotation.x = -swing;
@@ -308,6 +360,26 @@ class Zombie {
     }
   }
 
+  // static baked model: hunch / bob / sway instead of limb-rig animation
+  animateModel(chasing) {
+    const t = this.walkT;
+    if (this.windup > 0) {
+      const k = 1 - this.windup / 0.35;
+      this.torso.rotation.x = -0.32 * k;
+      this.torso.rotation.z = 0.1 * k;
+      this.torso.position.y = 0;
+    } else if (chasing) {
+      const base = this.crawler ? 0.42 : 0.16;
+      this.torso.rotation.x = base + Math.sin(t * 1.3) * 0.035;
+      this.torso.rotation.z = Math.sin(t * 0.65) * 0.06;
+      this.torso.position.y = Math.abs(Math.sin(t)) * (this.crawler ? 0.02 : 0.028);
+    } else {
+      this.torso.rotation.x = this.crawler ? 0.4 : 0.06;
+      this.torso.rotation.z = Math.sin(t * 0.5) * 0.045;
+      this.torso.position.y = Math.abs(Math.sin(t)) * 0.018;
+    }
+  }
+
   animateFall(dt) {
     this.fallT += dt;
     const k = Math.min(1, this.fallT / 0.8);
@@ -323,17 +395,32 @@ export class ZombieManager {
     this.scene = scene;
     this.world = world;
     this.list = [];
+    this.template = null;
     // While false, zombies ignore the player entirely (safe-room behavior).
     this.awake = false;
   }
 
   spawnAll(spawns) {
-    for (const s of spawns) this.list.push(new Zombie(this.scene, this.world, s.pos, s));
+    for (const s of spawns) this.list.push(new Zombie(this.scene, this.world, s.pos, { ...s, model: this.template }));
   }
 
   spawnBoss(pos) {
-    this.boss = new Zombie(this.scene, this.world, pos, { boss: true });
+    this.boss = new Zombie(this.scene, this.world, pos, { boss: true, model: this.template });
     this.list.push(this.boss);
+  }
+
+  // swap the procedural bodies for the baked model once it has loaded
+  upgrade(template) {
+    this.template = template;
+    for (const z of this.list) {
+      const pos = z.group.position.clone();
+      const rotY = z.group.rotation.y;
+      z.scene.remove(z.group);
+      z.model = template;
+      z.build();
+      z.group.position.copy(pos);
+      z.group.rotation.set(0, rotY, 0);
+    }
   }
 
   get aliveCount() { return this.list.filter(z => z.alive).length; }

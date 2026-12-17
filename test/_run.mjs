@@ -31,7 +31,12 @@ async function waitFor(fn, ms = 10000, step = 150) {
   return false;
 }
 
-await page.goto(URL, { waitUntil: 'networkidle0' });
+// networkidle0 never resolves on newer headless chrome; use domcontentloaded
+// and wait for the game hook instead.
+for (let i = 0; i < 5; i++) {
+  try { await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 60000 }); break; } catch { await wait(1000); }
+}
+await page.waitForFunction(() => !!window.__re2, { timeout: 20000 });
 await page.click('#btn-play');
 await wait(500);
 for (let i = 0; i < 50 && !(await page.evaluate(() => !!document.pointerLockElement)); i++) await wait(100);

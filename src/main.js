@@ -3,6 +3,7 @@ import { buildLevel } from './level.js';
 import { Player } from './player.js';
 import { Weapons } from './weapons.js';
 import { ZombieManager } from './zombies.js';
+import { loadZombieModel } from './zombieModel.js';
 import { createUI } from './ui.js';
 import * as audio from './audio.js';
 
@@ -37,6 +38,11 @@ weapons.zombies = zombies;
 weapons.attach(scene);
 zombies.spawnAll(world.zombieSpawns);
 if (world.bossSpawn) zombies.spawnBoss(world.bossSpawn.pos);
+// swap the procedural bodies for the baked model once it loads; on failure
+// the blocky fallback stays in place.
+loadZombieModel()
+  .then((tpl) => zombies.upgrade(tpl))
+  .catch(() => {});
 weapons.refreshHud();
 ui.setHealth(player.hp, player.maxHp);
 
