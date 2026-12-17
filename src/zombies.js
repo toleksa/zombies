@@ -11,7 +11,8 @@ class Zombie {
     this.world = world;
     this.home = pos.clone();
     this.crawler = !!opts.crawler;
-    this.maxHp = 100;
+    this.boss = !!opts.boss;
+    this.maxHp = this.boss ? 520 : 100;
     this.hp = this.maxHp;
     this.alive = true;
     this.state = 'wander';
@@ -27,8 +28,9 @@ class Zombie {
     this.walkT = Math.random() * 10;
     this.fallT = 0;
     this.fallDir = Math.random() < 0.5 ? 1 : -1;
-    this.speed = this.crawler ? 1.0 + Math.random() * 0.3 : 0.8 + Math.random() * 0.4;
-    this.chaseSpeed = this.crawler ? 1.6 : 2.05;
+    this.speed = this.boss ? 1.05 : this.crawler ? 1.0 + Math.random() * 0.3 : 0.8 + Math.random() * 0.4;
+    this.chaseSpeed = this.boss ? 2.3 : this.crawler ? 1.6 : 2.05;
+    this.radius = this.boss ? 0.5 : 0.35;
     this.build();
     this.group.position.copy(pos);
     this.group.rotation.y = Math.random() * Math.PI * 2;
@@ -37,8 +39,8 @@ class Zombie {
   build() {
     const g = new THREE.Group();
     const s = this.crawler ? 0.72 : 1;
-    const skin = new THREE.MeshStandardMaterial({ color: 0x8a9070, roughness: 1 });
-    const cloth = new THREE.MeshStandardMaterial({ color: this.crawler ? 0x4a4436 : 0x39424e, roughness: 1 });
+    const skin = new THREE.MeshStandardMaterial({ color: this.boss ? 0x9a7a5c : 0x8a9070, roughness: 1 });
+    const cloth = new THREE.MeshStandardMaterial({ color: this.boss ? 0x46322a : this.crawler ? 0x4a4436 : 0x39424e, roughness: 1 });
     const dark = new THREE.MeshStandardMaterial({ color: 0x22262b, roughness: 1 });
     this.mats = [skin, cloth, dark];
 
@@ -80,12 +82,27 @@ class Zombie {
     g.add(shadow);
 
     this.group = g;
+    if (this.boss) {
+      // bigger, stronger: scale the whole body up and add smoldering eyes
+      g.scale.setScalar(1.7);
+      const eyeMat = new THREE.MeshStandardMaterial({
+        color: 0x1a0500, emissive: 0xff4422, emissiveIntensity: 1.8, roughness: 0.5,
+      });
+      const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.032, 0.02), eyeMat);
+      eyeL.position.set(-0.052, 0.035, 0.112);
+      const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.032, 0.02), eyeMat);
+      eyeR.position.set(0.052, 0.035, 0.112);
+      this.head.add(eyeL); this.head.add(eyeR);
+    }
     this.scene.add(g);
     this.hitMeshes = [this.head, this.torso, this.legL];
   }
 
   get pos() { return this.group.position; }
-  get headPos() { return tmp2.copy(this.group.position).setY(1.5 * (this.crawler ? 0.72 : 1)); }
+  get headPos() {
+    const mul = this.boss ? 1.7 : this.crawler ? 0.72 : 1;
+    return tmp2.copy(this.group.position).setY(1.5 * mul);
+  }
 
   reset() {
     this.hp = this.maxHp; this.alive = true; this.state = 'wander';
@@ -129,12 +146,13 @@ class Zombie {
     const orig = mat.emissive ? mat.emissive.getHex() : 0;
     mat.emissive.setHex(0x661111);
     setTimeout(() => { if (mat.emissive) mat.emissive.setHex(orig); }, 140);
-    // knockback
-    this.pos.x += (Math.random() - 0.5) * 0.08;
-    // stagger
-    const chance = opts.forceStun ? 1 : crit ? 0.85 : part === 'legs' ? 0.55 : 0.28;
+    // knockback (the boss barely flinches)
+    this.pos.x += (Math.random() - 0.5) * (this.boss ? 0.025 : 0.08);
+    // stagger (the boss resists it)
+    let chance = opts.forceStun ? 1 : crit ? 0.85 : part === 'legs' ? 0.55 : 0.28;
+    if (this.boss) chance *= 0.35;
     if (Math.random() < chance) {
-      this.staggerT = opts.forceStun ? 2.4 : 1.2;
+      this.staggerT = (opts.forceStun ? 2.4 : 1.2) * (this.boss ? 0.5 : 1);
       this.windup = 0;
     }
     if (this.hp <= 0) { this.die(); return true; }
@@ -195,12 +213,12 @@ class Zombie {
         this.windup -= dt;
         if (this.windup <= 0) this.strike(player, dist);
         moveDir = null;
-      } else if (dist < 1.55) {
+      } else if (dist < (this.boss ? 2.1 : 1.55)) {
         // in range: swipe
         this.attackCd -= dt;
         if (this.attackCd <= 0) {
           this.windup = 0.35;
-          this.attackCd = 1.5;
+          this.attackCd = this.boss ? 1.9 : 1.5;
           audio.groan(Math.max(1, dist), this.crawler);
         }
         moveDir = null;
@@ -230,7 +248,7 @@ class Zombie {
     if (moveDir && this.windup <= 0) {
       speed = this.state === 'chase' ? this.chaseSpeed : this.speed;
       this.pos.addScaledVector(moveDir, speed * dt);
-      collideCircle(this.pos, 0.35, this.world.colliders);
+      collideCircle(this.pos, this.radius, this.world.colliders);
       // face movement direction
       const targetYaw = Math.atan2(moveDir.x, moveDir.z);
       let dy = targetYaw - this.group.rotation.y;
@@ -257,8 +275,8 @@ class Zombie {
 
   strike(player, dist) {
     // arms slam down
-    if (dist < 1.95 && player.alive) {
-      player.takeDamage(25 + Math.floor(Math.random() * 11));
+    if (dist < (this.boss ? 2.6 : 1.95) && player.alive) {
+      player.takeDamage(this.boss ? 38 + Math.floor(Math.random() * 14) : 25 + Math.floor(Math.random() * 11));
     }
   }
 
@@ -311,6 +329,11 @@ export class ZombieManager {
 
   spawnAll(spawns) {
     for (const s of spawns) this.list.push(new Zombie(this.scene, this.world, s.pos, s));
+  }
+
+  spawnBoss(pos) {
+    this.boss = new Zombie(this.scene, this.world, pos, { boss: true });
+    this.list.push(this.boss);
   }
 
   get aliveCount() { return this.list.filter(z => z.alive).length; }

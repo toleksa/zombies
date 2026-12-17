@@ -75,6 +75,13 @@
   #ekg-label { font-size:12px; letter-spacing:2px; color:#8fa890; margin-bottom:8px; }
   #ekg { width:100%; height:110px; display:block; background:#050806; }
   #inv-hint { margin-top:16px; font-size:11px; letter-spacing:1px; color:#66795f; }
+  #boss-bar { position:absolute; top:26px; left:50%; transform:translateX(-50%); width:440px;
+    max-width:80vw; display:none; text-align:center; }
+  #boss-bar.on { display:block; }
+  #boss-label { font-size:11px; letter-spacing:4px; color:#d8a08a; margin-bottom:5px;
+    text-shadow:0 0 6px rgba(0,0,0,.9); }
+  #boss-bar-track { height:7px; background:rgba(10,6,4,.75); border:1px solid rgba(150,80,60,.5); }
+  #boss-bar-fill { height:100%; width:100%; background:linear-gradient(90deg,#8a2418,#c0392b); }
 </style>
 </head>
 <body>
@@ -88,6 +95,10 @@
     <div id="crosshair"></div>
     <div id="prompt"></div>
     <div id="popup"></div>
+    <div id="boss-bar">
+      <div id="boss-label">SUBJECT ZERO — T-002G</div>
+      <div id="boss-bar-track"><div id="boss-bar-fill"></div></div>
+    </div>
     <div id="health-widget">
       <div id="heart">&#10084;</div>
       <div id="health-bar"><div id="health-fill"></div></div>

@@ -3,6 +3,7 @@ import * as audio from './audio.js';
 
 export const WALL_H = 3.2;
 const DOOR_H = 2.6;
+const BIG_DOOR_H = 3.0;
 const WALL_T = 0.24;
 
 /* ---------- procedural textures ---------- */
@@ -59,6 +60,7 @@ const M = {
   wood: new THREE.MeshStandardMaterial({ color: 0x3a2f23, roughness: 0.85 }),
   woodDark: new THREE.MeshStandardMaterial({ color: 0x28211a, roughness: 0.85 }),
   door: new THREE.MeshStandardMaterial({ color: 0x3c3226, roughness: 0.8 }),
+  bigDoor: new THREE.MeshStandardMaterial({ color: 0x3a4147, roughness: 0.5, metalness: 0.6 }),
   metal: new THREE.MeshStandardMaterial({ color: 0x4a5158, roughness: 0.6, metalness: 0.4 }),
   paper: new THREE.MeshStandardMaterial({ color: 0xc9cec2, roughness: 1 }),
   skin: new THREE.MeshStandardMaterial({ color: 0x8a9070, roughness: 1 }),
@@ -105,14 +107,14 @@ export function buildLevel(scene) {
     if (!noCollide) addCollider(cx - w / 2, cz - d / 2, cx + w / 2, cz + d / 2);
     return m;
   }
-  function lintel(x1, z1, x2, z2) {
+  function lintel(x1, z1, x2, z2, top = DOOR_H) {
     const horizontal = z1 === z2;
     const len = horizontal ? Math.abs(x2 - x1) : Math.abs(z2 - z1);
     const cx = (x1 + x2) / 2, cz = (z1 + z2) / 2;
     const w = horizontal ? len : WALL_T;
     const d = horizontal ? WALL_T : len;
-    const h = WALL_H - DOOR_H;
-    const m = box(w, h, d, M.wall2, cx, DOOR_H + h / 2, cz);
+    const h = WALL_H - top;
+    const m = box(w, h, d, M.wall2, cx, top + h / 2, cz);
     scene.add(m); occluders.push(m);
   }
 
@@ -152,7 +154,21 @@ export function buildLevel(scene) {
   lintel(-1.5, 20, 1.5, 20);
   wall(-4, 20, -4, 26, M.wall2);
   wall(4, 20, 4, 26, M.wall2);
-  wall(-4, 26, 4, 26, M.wall2);
+  /* north wall of the save room = south wall of the boss chamber, with a big
+     key-locked double door in the middle (issue #8) */
+  wall(-4, 26, -1.7, 26, M.wall2);
+  wall(1.7, 26, 4, 26, M.wall2);
+  lintel(-1.7, 26, 1.7, 26, BIG_DOOR_H);
+
+  /* ---------------- Boss chamber (far north)  x:-4..4  z:26..33 ---------------- */
+  const bossFloor = new THREE.Mesh(new THREE.BoxGeometry(8.48, 0.1, 6.0), M.floor);
+  bossFloor.position.set(0, -0.05, 30); scene.add(bossFloor);
+  const bossCeil = new THREE.Mesh(new THREE.BoxGeometry(8.48, 0.1, 6.0), M.ceiling);
+  bossCeil.position.set(0, WALL_H + 0.05, 30); scene.add(bossCeil);
+  occluders.push(bossCeil);
+  wall(-4, 26, -4, 33, M.wall2);
+  wall(4, 26, 4, 33, M.wall2);
+  wall(-4, 33, 4, 33, M.wall2);
 
   /* ---------------- Safe lobby room (west of the hall)  x:-11..-6  z:-7..-2 ---------------- */
   wall(-11, -7, -6, -7, M.wall);
@@ -169,27 +185,44 @@ export function buildLevel(scene) {
 
   /* ---------------- Doors ---------------- */
   function makeDoor(o) {
-    const { x, z, axis, width, dir = 1, swingDir = 1, locked = false, label = 'Door', isMain = false, noAuto = false } = o;
+    const { x, z, axis, width, dir = 1, swingDir = 1, locked = false, label = 'Door', isMain = false, noAuto = false, big = false, isBoss = false } = o;
+    const h = big ? BIG_DOOR_H : DOOR_H;
+    const t = big ? 0.14 : 0.08;
+    const mat = big ? M.bigDoor : M.door;
+    const margin = big ? 0.17 : 0.13;
     const group = new THREE.Group(); group.position.set(x, 0, z); scene.add(group);
     const pivot = new THREE.Group(); group.add(pivot);
     const panel = axis === 'x'
-      ? box(width, DOOR_H, 0.08, M.door, dir * width / 2, DOOR_H / 2, 0)
-      : box(0.08, DOOR_H, width, M.door, 0, DOOR_H / 2, dir * width / 2);
+      ? box(width, h, t, mat, dir * width / 2, h / 2, 0)
+      : box(t, h, width, mat, 0, h / 2, dir * width / 2);
     pivot.add(panel);
-    const knob = axis === 'x'
-      ? box(0.12, 0.05, 0.05, M.metal, dir * (width - 0.18), DOOR_H * 0.5, 0.07)
-      : box(0.05, 0.05, 0.12, M.metal, 0.07, DOOR_H * 0.5, dir * (width - 0.18));
-    pivot.add(knob);
+    if (big) {
+      // steel cross-braces + wheel handle instead of a knob
+      for (const fy of [0.3, 0.7]) {
+        const brace = axis === 'x'
+          ? box(width * 0.94, 0.14, t + 0.04, M.metal, dir * width / 2, h * fy, 0)
+          : box(t + 0.04, 0.14, width * 0.94, M.metal, 0, h * fy, dir * width / 2);
+        pivot.add(brace);
+      }
+      const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.032, 8, 18), M.metal);
+      wheel.position.set(dir * (width - 0.5), h * 0.5, t / 2 + 0.04);
+      pivot.add(wheel);
+    } else {
+      const knob = axis === 'x'
+        ? box(0.12, 0.05, 0.05, M.metal, dir * (width - 0.18), DOOR_H * 0.5, 0.07)
+        : box(0.05, 0.05, 0.12, M.metal, 0.07, DOOR_H * 0.5, dir * (width - 0.18));
+      pivot.add(knob);
+    }
     const c = axis === 'x'
-      ? { minX: Math.min(x, x + dir * width), maxX: Math.max(x, x + dir * width), minZ: z - 0.13, maxZ: z + 0.13 }
-      : { minX: x - 0.13, maxX: x + 0.13, minZ: Math.min(z, z + dir * width), maxZ: Math.max(z, z + dir * width) };
+      ? { minX: Math.min(x, x + dir * width), maxX: Math.max(x, x + dir * width), minZ: z - margin, maxZ: z + margin }
+      : { minX: x - margin, maxX: x + margin, minZ: Math.min(z, z + dir * width), maxZ: Math.max(z, z + dir * width) };
     colliders.push(c);
     occluders.push(panel);
     const door = {
-      group, pivot, panel, collider: c, locked, label, isMain, noAuto,
+      group, pivot, panel, collider: c, locked, label, isMain, isBoss, noAuto,
       angle: 0, target: 0, swingDir,
       center: new THREE.Vector3(
-        x + (axis === 'x' ? dir * width / 2 : 0), 1.2,
+        x + (axis === 'x' ? dir * width / 2 : 0), big ? 1.5 : 1.2,
         z + (axis === 'z' ? dir * width / 2 : 0)),
     };
     doors.push(door);
@@ -201,6 +234,8 @@ export function buildLevel(scene) {
   makeDoor({ x: 1.5, z: 9.75, axis: 'z', width: 1.5, dir: 1, swingDir: 1, label: 'SWT room door' });
   const mainL = makeDoor({ x: -1.25, z: -8, axis: 'x', width: 1.25, dir: 1, swingDir: 1, locked: true, label: 'Entrance doors', isMain: true });
   const mainR = makeDoor({ x: 1.25, z: -8, axis: 'x', width: 1.25, dir: -1, swingDir: -1, locked: true, label: 'Entrance doors', isMain: true });
+  const bossL = makeDoor({ x: -1.7, z: 26, axis: 'x', width: 1.7, dir: 1, swingDir: -1, locked: true, label: 'Heavy doors', isBoss: true, big: true });
+  const bossR = makeDoor({ x: 1.7, z: 26, axis: 'x', width: 1.7, dir: -1, swingDir: 1, locked: true, label: 'Heavy doors', isBoss: true, big: true });
 
   function toggleDoor(door, forceOpen = false) {
     if (forceOpen) door.target = 1;
@@ -210,6 +245,11 @@ export function buildLevel(scene) {
   function unlockMainDoors() {
     mainL.locked = false; mainR.locked = false;
     mainL.target = 1; mainR.target = 1;
+    audio.unlock();
+  }
+  function unlockBossDoors() {
+    bossL.locked = false; bossR.locked = false;
+    bossL.target = 1; bossR.target = 1;
     audio.unlock();
   }
   function updateDoors(dt) {
@@ -246,6 +286,7 @@ export function buildLevel(scene) {
   addLight(5.5, 2.95, 10.5, 0xd2e2cc, 22, 'flicker');   // office B
   addLight(0, 2.95, 23, 0xd8e6c8, 34, 'steady');        // save room
   addLight(0, 2.7, -9.2, 0xbfd0c0, 10, 'heavy');        // porch
+  addLight(0, 2.95, 29.5, 0xd9a98c, 30, 'flicker');     // boss chamber (sickly warm)
 
   function updateLights(dt) {
     for (const L of lights) {
@@ -401,6 +442,17 @@ export function buildLevel(scene) {
   const shelfSR = box(1.6, 1.6, 0.4, M.woodDark, 3.3, 0.8, 25.6); scene.add(shelfSR);
   addCollider(2.5, 25.35, 4.1, 25.85);
 
+  /* Boss chamber dressing */
+  const crateBB = box(0.9, 0.7, 0.9, M.wood, -3.0, 0.35, 31.7); scene.add(crateBB);
+  addCollider(-3.45, 31.25, -2.55, 32.15);
+  const crateBC = box(0.7, 0.55, 0.7, M.woodDark, 3.0, 0.275, 30.6); scene.add(crateBC);
+  addCollider(2.65, 30.25, 3.35, 30.95);
+  blood(0.5, 29.3, 0.85);
+  blood(-1.3, 31.9, 0.55);
+  corpse(2.1, 32.5, 0.7, 0x4a3a3a);
+  const chain = box(0.045, 1.5, 0.045, M.metal, -0.9, WALL_H - 0.75, 30.9); scene.add(chain);
+  const chain2 = box(0.045, 1.1, 0.045, M.metal, 1.4, WALL_H - 0.55, 28.6); scene.add(chain2);
+
   /* ---------------- Pickups ---------------- */
   function pickupMesh(type) {
     const g = new THREE.Group();
@@ -484,6 +536,9 @@ export function buildLevel(scene) {
   zombieSpawns.push({ pos: new THREE.Vector3(5, 0, 9.5), crawler: false });
   zombieSpawns.push({ pos: new THREE.Vector3(0.5, 0, 22.5), crawler: false });
 
+  /* the boss waits behind the heavy doors (issue #8) */
+  const bossSpawn = { pos: new THREE.Vector3(0, 0, 30) };
+
   const playerSpawn = { pos: new THREE.Vector3(-7.3, 0, -3.75), yaw: Math.PI / 2 };
 
   function updatePickups(t) {
@@ -496,8 +551,10 @@ export function buildLevel(scene) {
 
   return {
     colliders, occluders, doors, pickups, lights,
-    toggleDoor, unlockMainDoors, updateDoors, updateLights, updatePickups,
+    toggleDoor, unlockMainDoors, unlockBossDoors, updateDoors, updateLights, updatePickups,
     mainDoors: [mainL, mainR],
+    bossDoors: [bossL, bossR],
+    bossSpawn,
     typewriter, zombieSpawns, playerSpawn,
   };
 }

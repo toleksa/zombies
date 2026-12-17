@@ -15,6 +15,8 @@ export function createUI() {
   const invStatusEl = $('inv-status');
   const ekgCanvas = $('ekg');
   const ekgCtx = ekgCanvas.getContext('2d');
+  const bossBarEl = $('boss-bar');
+  const bossFillEl = $('boss-bar-fill');
 
   let popupTimer = 0;
   let flashV = 0;
@@ -66,6 +68,11 @@ export function createUI() {
         weaponAmmoEl.textContent = reloading ? 'RELOADING…' : `${mag} / ${reserve}`;
         weaponAmmoEl.classList.toggle('reload', reloading);
       }
+    },
+    setBossHp(k) {
+      if (k < 0) { bossBarEl.classList.remove('on'); return; }
+      bossBarEl.classList.add('on');
+      bossFillEl.style.width = `${Math.max(0, Math.min(1, k)) * 100}%`;
     },
     setCrosshair(visible) { crosshairEl.style.opacity = visible ? 1 : 0; },
     damageFlash() { flashV = 0.8; },

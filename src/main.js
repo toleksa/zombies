@@ -36,6 +36,7 @@ const zombies = new ZombieManager(scene, world);
 weapons.zombies = zombies;
 weapons.attach(scene);
 zombies.spawnAll(world.zombieSpawns);
+if (world.bossSpawn) zombies.spawnBoss(world.bossSpawn.pos);
 weapons.refreshHud();
 ui.setHealth(player.hp, player.maxHp);
 
@@ -44,7 +45,7 @@ const SAVE_KEY = 're2rpd_save';
 const state = { running: false, over: false, won: false };
 let invOpen = false;
 let locked = false;
-const flags = { key: false, saved: false, safeOpen: false };
+const flags = { key: false, saved: false, safeOpen: false, bossOpen: false };
 const inv = { spray: 1, ribbon: 0 };
 const lobbyDoor = world.doors.find((d) => d.label === 'Lobby door');
 
@@ -123,7 +124,11 @@ function loadSave() {
 function applySave(s) {
   if (!s) return;
   if (s.inv) { inv.spray = s.inv.spray ?? 1; inv.ribbon = s.inv.ribbon ?? 0; }
-  if (s.flags) { flags.key = !!s.flags.key; flags.saved = !!s.flags.saved; flags.safeOpen = !!s.flags.safeOpen; }
+  if (s.flags) {
+    flags.key = !!s.flags.key; flags.saved = !!s.flags.saved;
+    flags.safeOpen = !!s.flags.safeOpen; flags.bossOpen = !!s.flags.bossOpen;
+  }
+  if (flags.bossOpen) world.unlockBossDoors();
   weapons.restore(s.weapons);
   player.hp = s.hp ?? 100;
   if (s.shoulder === 1 || s.shoulder === -1) player.shoulderSide = s.shoulder;
@@ -211,9 +216,11 @@ function updateInteraction() {
     if (door.locked) {
       label = door.isMain
         ? (flags.key ? '[E] Unlock entrance doors' : 'Locked — requires the R.P.D. Key')
-        : `${door.label} — locked`;
+        : door.isBoss
+          ? (flags.key ? '[E] Unlock heavy doors' : 'Locked — heavy doors, requires the R.P.D. Key')
+          : `${door.label} — locked`;
     } else {
-      label = `[E] ${door.target > 0.5 ? 'Close' : 'Open'} ${door.isMain ? 'entrance doors' : door.label.toLowerCase()}`;
+      label = `[E] ${door.target > 0.5 ? 'Close' : 'Open'} ${door.isMain ? 'entrance doors' : door.isBoss ? 'heavy doors' : door.label.toLowerCase()}`;
     }
     consider(door.center, 1.9, 'door', door, label);
   }
@@ -242,6 +249,10 @@ function interact() {
       if (door.isMain && flags.key) {
         world.unlockMainDoors();
         ui.popup('The entrance doors are unlocked!');
+      } else if (door.isBoss && flags.key) {
+        world.unlockBossDoors();
+        flags.bossOpen = true;
+        ui.popup('The heavy doors grind open…');
       } else {
         ui.popup('Locked.');
       }
@@ -278,7 +289,7 @@ function applyPickup(p) {
 function saveGame() {
   localStorage.setItem(SAVE_KEY, JSON.stringify({
     inv: { spray: inv.spray, ribbon: inv.ribbon },
-    flags: { key: flags.key, saved: flags.saved, safeOpen: flags.safeOpen },
+    flags: { key: flags.key, saved: flags.saved, safeOpen: flags.safeOpen, bossOpen: flags.bossOpen },
     weapons: weapons.snapshot(),
     hp: player.hp,
     shoulder: player.shoulderSide,
@@ -360,6 +371,9 @@ function animate() {
     updateInteraction();
     checkVictory();
     ui.setHealth(player.hp, player.maxHp);
+    const boss = zombies.boss;
+    ui.setBossHp(boss && boss.alive && player.pos.distanceTo(boss.pos) < 22
+      ? boss.hp / boss.maxHp : -1);
     updateHeartbeat(dt);
   }
 
