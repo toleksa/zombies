@@ -13,7 +13,7 @@ export class Weapons {
     this.defs = {
       pistol: { name: 'PISTOL', owned: true, mag: 10, magSize: 10, reserve: 10, dmg: 34, rate: 0.28, reloadTime: 1.3, spreadHip: 0.035, spreadAim: 0.008 },
       knife: { name: 'KNIFE', melee: true, rate: 0.85 },
-      shotgun: { name: 'SHOTGUN', owned: false, mag: 0, magSize: 6, reserve: 0, dmg: 16, pellets: 7, rate: 0.95, reloadTime: 0.7 },
+      shotgun: { name: 'SHOTGUN', owned: false, mag: 0, magSize: 6, reserve: 0, dmg: 16, pellets: 7, rate: 0.95, reloadTime: 0.7, spreadHip: 0.11, spreadAim: 0.045 },
     };
     this.order = ['pistol', 'knife', 'shotgun'];
     this.current = 'pistol';
@@ -126,13 +126,13 @@ export class Weapons {
 
     const pellets = shot ? def.pellets : 1;
     const spread = this.player.aiming ? def.spreadAim : def.spreadHip;
-    for (let i = 0; i < pellets; i++) this.shootRay(spread);
+    for (let i = 0; i < pellets; i++) this.shootRay(spread, shot);
 
     this.refreshHud();
     if (def.mag === 0) this.ui.popup('Press R to reload');
   }
 
-  shootRay(spread) {
+  shootRay(spread, shot = false) {
     const { origin, dir } = this.player.getShotRay();
     // apply spread
     const d = dir.clone();
@@ -156,7 +156,11 @@ export class Weapons {
       endPos = hitZ.point.clone();
       const z = hitZ.object.userData.zombie;
       const crit = hitZ.object.userData.part === 'head';
-      const killed = z.takeHit(this.def.dmg, hitZ.object.userData.part, {});
+      // shotgun pellets lose energy with distance: full damage up close,
+      // reduced further out (issue #7 — multiple spreading particles).
+      let dmg = this.def.dmg;
+      if (shot) dmg *= THREE.MathUtils.clamp(1 - Math.max(0, hitZ.distance - 4) / 12, 0.35, 1);
+      const killed = z.takeHit(dmg, hitZ.object.userData.part, {});
       if (crit) {
         audio.criticalPing();
         this.ui.popup('CRITICAL HIT');
