@@ -123,7 +123,9 @@ await waitFor(() => {
 });
 await page.evaluate(() => { window.__re2.weapons.defs.pistol.mag = 4; });
 await page.keyboard.press('KeyR');
-const reloaded = await waitFor(() => window.__re2.weapons.defs.pistol.mag === 10, 12000);
+// software-GL CI can drop to a few fps; game time (dt clamped) then runs
+// slower than wall clock, so give the 1.3s reload a generous budget
+const reloaded = await waitFor(() => window.__re2.weapons.defs.pistol.mag === 10, 25000);
 check('pistol reload', reloaded);
 
 /* 6. Zombie takes damage / dies */
@@ -172,7 +174,9 @@ const after = await page.evaluate(() => ({
   over: window.__re2.state.over,
   hp: window.__re2.player.hp,
   z: window.__re2.player.pos.z,
-  zombies: window.__re2.zombies.aliveCount,
+  // boss zombie is spawned at init and never dies with the lobby pack, so
+  // count only non-boss zombies for the checkpoint-restore expectation
+  zombies: window.__re2.zombies.list.filter((z) => !z.boss && z.alive).length,
 }));
 check('restart restores checkpoint', after.over === false && after.hp === 100 && Math.abs(after.z + 3.75) < 0.01 && after.zombies === 5,
   JSON.stringify(after));
