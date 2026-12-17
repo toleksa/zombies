@@ -50,7 +50,7 @@ const inv = { spray: 1, ribbon: 0 };
 const lobbyDoor = world.doors.find((d) => d.label === 'Lobby door');
 
 /* ---------------- input ---------------- */
-const input = { keys: new Set(), lmb: false, rmb: false, lmbPressed: false, shiftPressed: false };
+const input = { keys: new Set(), lmb: false, rmb: false, lmbPressed: false, spacePressed: false };
 const tmpDir = new THREE.Vector3();
 
 document.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -60,7 +60,7 @@ document.addEventListener('keydown', (e) => {
   if (e.code === 'Tab') e.preventDefault();
   if (!state.running || state.over || state.won) return;
 
-  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') input.shiftPressed = true;
+  if (e.code === 'Space') { e.preventDefault(); input.spacePressed = true; }
 
   if (e.code === 'Tab' || e.code === 'KeyI') { toggleInventory(); return; }
   if (invOpen) return;
@@ -383,7 +383,7 @@ function animate() {
 
   // clear edge-triggered inputs
   input.lmbPressed = false;
-  input.shiftPressed = false;
+  input.spacePressed = false;
 
   renderer.render(scene, camera);
 }

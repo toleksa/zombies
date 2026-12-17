@@ -98,7 +98,8 @@ export class Weapons {
       return;
     }
 
-    if (input.lmbPressed && this.player.alive && this.cooldown <= 0) this.fire();
+    // issue #9: no shooting while running (Shift)
+    if (input.lmbPressed && this.player.alive && this.cooldown <= 0 && !this.player.running) this.fire();
   }
 
   fire() {

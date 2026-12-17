@@ -21,6 +21,7 @@ export class Player {
     this.aiming = false;
 
     this.dodgeT = 0;          // >0 while rolling
+    this.running = false;     // >0 while sprinting with Shift held
     this.dodgeDir = new THREE.Vector3();
     this.dodgeCd = 0;
     this.rollSpin = 0;
@@ -82,7 +83,7 @@ export class Player {
     this.pitch = 0;
     this.hp = this.maxHp;
     this.alive = true;
-    this.dodgeT = 0; this.dodgeCd = 0; this.shakeT = 0;
+    this.dodgeT = 0; this.dodgeCd = 0; this.shakeT = 0; this.running = false;
     this.model.rotation.set(0, this.yaw, 0);
     this.model.position.y = 0;
   }
@@ -145,7 +146,11 @@ export class Player {
       move.addScaledVector(f, az).addScaledVector(r, -ax).normalize();
     }
 
-    if (input.shiftPressed && move.lengthSq() > 0) this.tryDodge(move);
+    if (input.spacePressed && move.lengthSq() > 0) this.tryDodge(move);
+
+    // issue #9: Shift = run — faster movement, but no shooting while running
+    const shiftHeld = input.keys.has('ShiftLeft') || input.keys.has('ShiftRight');
+    this.running = shiftHeld && !this.aiming && this.dodgeT <= 0 && move.lengthSq() > 0;
 
     if (this.dodgeT > 0) {
       this.dodgeT -= dt;
@@ -156,13 +161,13 @@ export class Player {
       this.rollSpin = (1 - k) * Math.PI * 2;
     } else {
       this.rollSpin = 0;
-      const speed = this.aiming ? 1.55 : 2.35;
+      const speed = this.running ? 4.1 : this.aiming ? 1.55 : 2.35;
       if (move.lengthSq() > 0) {
         this.pos.addScaledVector(move, speed * dt);
         this.walkT += dt * speed * 3.4;
         this.stepT -= dt;
         if (this.stepT <= 0) {
-          this.stepT = this.aiming ? 0.42 : 0.33;
+          this.stepT = this.running ? 0.24 : this.aiming ? 0.42 : 0.33;
           audio.footstep(this.aiming);
         }
       } else {
@@ -178,7 +183,7 @@ export class Player {
     this.model.rotation.x = this.dodgeT > 0 ? this.rollSpin : 0;
 
     // walk cycle / aim pose
-    const swing = Math.sin(this.walkT) * (this.aiming ? 0.22 : 0.45);
+    const swing = Math.sin(this.walkT) * (this.running ? 0.6 : this.aiming ? 0.22 : 0.45);
     this.legL.rotation.x = swing;
     this.legR.rotation.x = -swing;
     if (this.aiming) {
