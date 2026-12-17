@@ -66,6 +66,10 @@ document.addEventListener('keydown', (e) => {
   if (e.code === 'KeyE') interact();
   if (e.code === 'KeyR') weapons.startReload();
   if (e.code === 'KeyQ') weapons.cycle(1);
+  if (e.code === 'KeyC') {
+    const right = player.toggleShoulder();
+    ui.popup(`Camera shoulder: ${right ? 'right' : 'left'}`);
+  }
   if (e.code === 'Digit1') weapons.switchTo('pistol');
   if (e.code === 'Digit2') weapons.switchTo('knife');
   if (e.code === 'Digit3') weapons.switchTo('shotgun');
@@ -121,6 +125,7 @@ function applySave(s) {
   if (s.flags) { flags.key = !!s.flags.key; flags.saved = !!s.flags.saved; }
   weapons.restore(s.weapons);
   player.hp = s.hp ?? 100;
+  if (s.shoulder === 1 || s.shoulder === -1) player.shoulderSide = s.shoulder;
   weapons.refreshHud();
   ui.setHealth(player.hp, player.maxHp);
 }
@@ -275,6 +280,7 @@ function saveGame() {
     flags: { key: flags.key, saved: flags.saved },
     weapons: weapons.snapshot(),
     hp: player.hp,
+    shoulder: player.shoulderSide,
   }));
 }
 
@@ -367,4 +373,4 @@ function animate() {
 animate();
 
 // Debug/testing hook
-window.__re2 = { state, flags, inv, player, weapons, zombies, world, input, ui };
+window.__re2 = { state, flags, inv, player, weapons, zombies, world, input, ui, camera };

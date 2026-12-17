@@ -29,6 +29,9 @@ export class Player {
     this.shakeT = 0;
     this.fovCurrent = 58;
 
+    // camera shoulder: 1 = right (default), -1 = left (issue #3)
+    this.shoulderSide = 1;
+
     this.buildModel();
   }
 
@@ -119,6 +122,11 @@ export class Player {
     return true;
   }
 
+  toggleShoulder() {
+    this.shoulderSide = -this.shoulderSide;
+    return this.shoulderSide > 0;
+  }
+
   update(dt, input) {
     if (!this.alive) { this.updateCamera(dt); return; }
 
@@ -196,9 +204,11 @@ export class Player {
     const pivotH = this.dodgeT > 0 ? 1.05 : 1.55;
 
     const pivot = new THREE.Vector3(this.pos.x, pivotH, this.pos.z);
+    // `right` points to the screen-left, so -side*r is the chosen shoulder side
+    const side = -this.shoulderSide;
     const want = pivot.clone()
       .addScaledVector(dir3, -dist)
-      .addScaledVector(r, shoulder)
+      .addScaledVector(r, side * shoulder)
       .add(new THREE.Vector3(0, 0.06, 0));
 
     // wall collision: pull camera in if a wall is between pivot and desired position
@@ -219,7 +229,7 @@ export class Player {
     }
 
     this.camera.position.copy(camPos);
-    const lookAt = pivot.clone().addScaledVector(dir3, 9).addScaledVector(r, shoulder * 0.55);
+    const lookAt = pivot.clone().addScaledVector(dir3, 9).addScaledVector(r, side * shoulder * 0.55);
     this.camera.lookAt(lookAt);
 
     // FOV
@@ -239,13 +249,13 @@ export class Player {
     return { origin, dir };
   }
 
-  // Approximate muzzle position for tracers.
+  // Approximate muzzle position for tracers (matches the camera shoulder side).
   getMuzzlePos() {
     const f = this.forward.clone();
     const r = this.right.clone();
     return this.pos.clone()
       .addScaledVector(f, this.aiming ? 0.55 : 0.4)
-      .addScaledVector(r, this.aiming ? 0.24 : 0.18)
+      .addScaledVector(r, -this.shoulderSide * (this.aiming ? 0.24 : 0.18))
       .setY(1.32);
   }
 }

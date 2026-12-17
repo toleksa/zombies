@@ -36,6 +36,7 @@ node test/smoke.mjs <url>          # input + rendering smoke test (zero console 
 | `E` | Interact: doors, items, typewriter |
 | `1 / 2 / 3` | Pistol / Knife / Shotgun (once found) |
 | `Q` | Cycle weapons |
+| `C` | Swap camera shoulder (right by default) |
 | `Tab` or `I` | Inventory (pauses the game; live EKG heart monitor) |
 | `H` | Use First Aid Spray |
 
