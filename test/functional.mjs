@@ -1,9 +1,18 @@
 import puppeteer from 'puppeteer';
 
 const URL = process.argv[2] || 'http://localhost:4173/';
+// Set CHROME_TIGHT_PIDS=1 in constrained containers (low pids cgroup limit)
+// to run chrome in single-process mode and avoid thread exhaustion.
+// Optionally set CHROME_EXECUTABLE to a wrapper (e.g. taskset-pinned chrome).
+const tightPids = process.env.CHROME_TIGHT_PIDS === '1';
 const browser = await puppeteer.launch({
   headless: 'new',
-  args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader'],
+  protocolTimeout: 300000,
+  executablePath: process.env.CHROME_EXECUTABLE || undefined,
+  args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader',
+    '--disable-background-networking', '--disable-sync', '--no-first-run',
+    '--disable-component-update', '--metrics-recording-only', '--renderer-process-limit=1',
+    ...(tightPids ? ['--single-process', '--no-zygote', '--disable-dev-shm-usage'] : [])],
 });
 const page = await browser.newPage();
 await page.setViewport({ width: 1280, height: 720 });
@@ -20,6 +29,28 @@ let failures = 0;
 function check(name, cond, extra = '') {
   console.log(`${cond ? 'PASS' : 'FAIL'} — ${name}${extra ? ' ' + extra : ''}`);
   if (!cond) failures++;
+}
+// Poll a page condition until true (or timeout). Animations run on clamped dt,
+// so fixed waits are unreliable when the renderer is slow (CI / software GL).
+async function waitFor(fn, ms = 10000, step = 150) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) {
+    if (await page.evaluate(fn)) return true;
+    await wait(step);
+  }
+  return false;
+}
+// Press E repeatedly until a page condition holds. interact() acts on the
+// per-frame currentTarget, so a press can land before the camera/pose sync
+// under slow frames; retrying makes the interaction steps deterministic.
+async function pressEFor(fn, ms = 6000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) {
+    if (await page.evaluate(fn)) return true;
+    await page.keyboard.press('KeyE');
+    await wait(250);
+  }
+  return page.evaluate(fn);
 }
 
 // Teleport player + face a point; also calm zombies and top up HP so the
@@ -53,9 +84,9 @@ check('game starts', await page.evaluate(() => window.__re2.state.running));
 
 /* 1. Door open/close */
 await faceTo(-0.4, 10.5, -1.5, 10.5);
-await page.keyboard.press('KeyE'); await wait(300);
+await pressEFor(() => window.__re2.world.doors.find((d) => d.label === 'Office door').target === 1);
 check('office door opens', await officeDoorTarget() === 1);
-await page.keyboard.press('KeyE'); await wait(300);
+await pressEFor(() => window.__re2.world.doors.find((d) => d.label === 'Office door').target === 0);
 check('office door closes', await officeDoorTarget() === 0);
 await page.evaluate(() => {
   const g = window.__re2;
@@ -64,12 +95,15 @@ await page.evaluate(() => {
 
 /* 2. Key pickup */
 await faceTo(-5, 10.5, -6, 10.5);
-await page.keyboard.press('KeyE'); await wait(250);
+await pressEFor(() => window.__re2.flags.key === true);
 check('key picked up', await page.evaluate(() => window.__re2.flags.key === true));
 
 /* 3. Shotgun pickup */
 await faceTo(6, 10, 6, 11);
-await page.keyboard.press('KeyE'); await wait(1500);
+await pressEFor(() => {
+  const g = window.__re2;
+  return g.weapons.defs.shotgun.owned && g.weapons.current === 'shotgun';
+});
 check('shotgun owned + equipped', await page.evaluate(() => {
   const g = window.__re2;
   return g.weapons.defs.shotgun.owned && g.weapons.current === 'shotgun';
@@ -81,10 +115,16 @@ await page.keyboard.press('KeyH'); await wait(250);
 check('spray heals to full', await page.evaluate(() => window.__re2.player.hp === 100 && window.__re2.inv.spray === 0));
 
 /* 5. Reload */
-await page.keyboard.press('Digit1'); await wait(600);
+await page.keyboard.press('Digit1');
+// wait for the switch animation to finish (startReload bails while switchT > 0)
+await waitFor(() => {
+  const g = window.__re2;
+  return g.weapons.current === 'pistol' && g.weapons.switchT <= 0;
+});
 await page.evaluate(() => { window.__re2.weapons.defs.pistol.mag = 4; });
-await page.keyboard.press('KeyR'); await wait(3000);
-check('pistol reload', await page.evaluate(() => window.__re2.weapons.defs.pistol.mag === 10));
+await page.keyboard.press('KeyR');
+const reloaded = await waitFor(() => window.__re2.weapons.defs.pistol.mag === 10, 12000);
+check('pistol reload', reloaded);
 
 /* 6. Zombie takes damage / dies */
 await page.evaluate(() => { window.__re2.zombies.list[0].takeHit(500, 'head', {}); });
@@ -93,7 +133,10 @@ check('zombie dies from headshot', await page.evaluate(() => !window.__re2.zombi
 
 /* 7. Typewriter save */
 await faceTo(0, 24.0, 0, 25.2);
-await page.keyboard.press('KeyE'); await wait(300);
+await pressEFor(() => {
+  const s = JSON.parse(localStorage.getItem('re2rpd_save') || 'null');
+  return !!(s && s.flags.key === true && s.weapons.shotgun.owned === true);
+});
 check('save written to localStorage', await page.evaluate(() => {
   const s = JSON.parse(localStorage.getItem('re2rpd_save'));
   return s && s.flags.key === true && s.weapons.shotgun.owned === true;
@@ -101,13 +144,15 @@ check('save written to localStorage', await page.evaluate(() => {
 
 /* 8. Unlock main doors with key */
 await faceTo(0, -6.8, 0, -8);
-await page.keyboard.press('KeyE'); await wait(400);
+await pressEFor(() => window.__re2.world.mainDoors.every(d => !d.locked && d.target === 1));
 check('main doors unlocked', await page.evaluate(() =>
   window.__re2.world.mainDoors.every(d => !d.locked && d.target === 1)));
 
 /* 9. Victory by walking out */
 await faceTo(0, -9.4, 0, -10.2);
-await wait(600);
+// victory needs the door swing animation to progress (angle > 0.8)
+await waitFor(() => window.__re2.world.mainDoors.every(d => d.angle > 0.8), 12000);
+await wait(400);
 check('victory triggered', await page.evaluate(() => window.__re2.state.won));
 check('victory overlay shown', await page.evaluate(() =>
   !document.getElementById('victory-overlay').classList.contains('hidden')));
