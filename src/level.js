@@ -87,9 +87,9 @@ export function buildLevel(scene) {
   };
 
   /* floor + ceiling */
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(21, 0.1, 38), M.floor);
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(22, 0.1, 38), M.floor);
   floor.position.set(0, -0.05, 8); scene.add(floor);
-  const ceiling = new THREE.Mesh(new THREE.BoxGeometry(21, 0.1, 38), M.ceiling);
+  const ceiling = new THREE.Mesh(new THREE.BoxGeometry(22, 0.1, 38), M.ceiling);
   ceiling.position.set(0, WALL_H + 0.05, 8); scene.add(ceiling);
   occluders.push(ceiling);
 
@@ -154,10 +154,10 @@ export function buildLevel(scene) {
   wall(4, 20, 4, 26, M.wall2);
   wall(-4, 26, 4, 26, M.wall2);
 
-  /* ---------------- Safe lobby room (west of the hall)  x:-8.5..-6  z:-6..-2 ---------------- */
-  wall(-8.5, -6, -6, -6, M.wall);
-  wall(-8.5, -2, -6, -2, M.wall);
-  wall(-8.5, -6, -8.5, -2, M.wall);
+  /* ---------------- Safe lobby room (west of the hall)  x:-11..-6  z:-7..-2 ---------------- */
+  wall(-11, -7, -6, -7, M.wall);
+  wall(-11, -2, -6, -2, M.wall);
+  wall(-11, -7, -11, -2, M.wall);
 
   /* ---------------- Entrance porch (victory alcove) ---------------- */
   const porchFloor = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.1, 2.6), M.floor);
@@ -239,7 +239,7 @@ export function buildLevel(scene) {
   }
 
   addLight(0, 2.95, -2, 0xd6e6d2, 46, 'flicker');       // hall
-  addLight(-7.2, 2.7, -4, 0xd8c9a4, 20, 'steady');      // lobby (warm, safe)
+  addLight(-8.5, 2.7, -4.5, 0xd8c9a4, 30, 'steady');     // lobby (warm, safe)
   addLight(0, 2.95, 7.5, 0xcfe0d0, 30, 'heavy');        // corridor S
   addLight(0, 2.95, 16.5, 0xcfe0d0, 30, 'heavy');       // corridor N
   addLight(-5.5, 2.95, 10.5, 0xd2e2cc, 22, 'steady');   // office A
@@ -327,11 +327,13 @@ export function buildLevel(scene) {
 
   /* Lobby dressing — cozy safe room */
   const couchMat = new THREE.MeshStandardMaterial({ color: 0x4a3a2c, roughness: 0.95 });
-  scene.add(box(0.62, 0.32, 1.7, couchMat, -7.95, 0.28, -4));       // couch seat
-  scene.add(box(0.16, 0.78, 1.7, couchMat, -8.3, 0.55, -4));        // couch back
-  scene.add(box(0.62, 0.26, 0.16, couchMat, -7.95, 0.53, -3.2));    // armrest N
-  scene.add(box(0.62, 0.26, 0.16, couchMat, -7.95, 0.53, -4.8));    // armrest S
-  addCollider(-8.42, -4.95, -7.5, -3.05);
+  scene.add(box(0.62, 0.32, 1.7, couchMat, -10.45, 0.28, -4.5));    // couch seat
+  scene.add(box(0.16, 0.78, 1.7, couchMat, -10.8, 0.55, -4.5));     // couch back
+  scene.add(box(0.62, 0.26, 0.16, couchMat, -10.45, 0.53, -3.7));   // armrest N
+  scene.add(box(0.62, 0.26, 0.16, couchMat, -10.45, 0.53, -5.3));   // armrest S
+  addCollider(-10.92, -5.45, -10.0, -3.55);
+  scene.add(box(2.0, 0.02, 1.6,
+    new THREE.MeshStandardMaterial({ color: 0x2a2420, roughness: 1 }), -9.4, 0.011, -4.5)); // rug
   desk(-7.2, -2.55, 0.62, 0.5, M.woodDark);                          // side table
   scene.add(box(0.04, 0.32, 0.04, M.metal, -7.2, 0.98, -2.55));      // lamp pole
   scene.add(box(0.2, 0.14, 0.2,

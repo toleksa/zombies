@@ -44,8 +44,9 @@ const SAVE_KEY = 're2rpd_save';
 const state = { running: false, over: false, won: false };
 let invOpen = false;
 let locked = false;
-const flags = { key: false, saved: false };
+const flags = { key: false, saved: false, safeOpen: false };
 const inv = { spray: 1, ribbon: 0 };
+const lobbyDoor = world.doors.find((d) => d.label === 'Lobby door');
 
 /* ---------------- input ---------------- */
 const input = { keys: new Set(), lmb: false, rmb: false, lmbPressed: false, shiftPressed: false };
@@ -122,7 +123,7 @@ function loadSave() {
 function applySave(s) {
   if (!s) return;
   if (s.inv) { inv.spray = s.inv.spray ?? 1; inv.ribbon = s.inv.ribbon ?? 0; }
-  if (s.flags) { flags.key = !!s.flags.key; flags.saved = !!s.flags.saved; }
+  if (s.flags) { flags.key = !!s.flags.key; flags.saved = !!s.flags.saved; flags.safeOpen = !!s.flags.safeOpen; }
   weapons.restore(s.weapons);
   player.hp = s.hp ?? 100;
   if (s.shoulder === 1 || s.shoulder === -1) player.shoulderSide = s.shoulder;
@@ -277,7 +278,7 @@ function applyPickup(p) {
 function saveGame() {
   localStorage.setItem(SAVE_KEY, JSON.stringify({
     inv: { spray: inv.spray, ribbon: inv.ribbon },
-    flags: { key: flags.key, saved: flags.saved },
+    flags: { key: flags.key, saved: flags.saved, safeOpen: flags.safeOpen },
     weapons: weapons.snapshot(),
     hp: player.hp,
     shoulder: player.shoulderSide,
@@ -349,6 +350,9 @@ function animate() {
 
     weapons.update(dt, input);
     player.update(dt, input);
+    // Zombies stay dormant until the player first opens the safe-room door.
+    if (lobbyDoor && lobbyDoor.target > 0.5) flags.safeOpen = true;
+    zombies.awake = flags.safeOpen;
     zombies.update(dt, player);
     world.updateDoors(dt);
     world.updatePickups(t);

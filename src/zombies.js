@@ -145,7 +145,7 @@ class Zombie {
     audio.zombieDie(this.pos.distanceTo(new THREE.Vector3()));
   }
 
-  update(dt, player, others) {
+  update(dt, player, others, awake = true) {
     if (!this.alive) { this.animateFall(dt); return; }
 
     // occasional groan
@@ -169,11 +169,11 @@ class Zombie {
     const toP = tmp.copy(player.pos).setY(0).sub(tmp2.copy(this.pos).setY(0));
     const dist = toP.length();
 
-    // line of sight (throttled)
+    // line of sight (throttled); ignored entirely while the manager is asleep
     this.losT -= dt;
     if (this.losT <= 0) {
       this.losT = 0.25;
-      this.hasLOS = player.alive && dist < 14 && this.checkLOS(player);
+      this.hasLOS = awake && player.alive && dist < 14 && this.checkLOS(player);
     }
 
     if (player.alive && this.hasLOS && dist < 13) {
@@ -302,6 +302,8 @@ export class ZombieManager {
     this.scene = scene;
     this.world = world;
     this.list = [];
+    // While false, zombies ignore the player entirely (safe-room behavior).
+    this.awake = false;
   }
 
   spawnAll(spawns) {
@@ -313,7 +315,7 @@ export class ZombieManager {
   groups() { return this.list.map(z => z.group); }
 
   update(dt, player) {
-    for (const z of this.list) z.update(dt, player, this.list);
+    for (const z of this.list) z.update(dt, player, this.list, this.awake);
     // body-block the player
     if (player.alive) {
       for (const z of this.list) {
