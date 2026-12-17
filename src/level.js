@@ -124,7 +124,9 @@ export function buildLevel(scene) {
   wall(-6, 4, -1.5, 4, M.wall);              // north, left of corridor
   wall(1.5, 4, 6, 4, M.wall);                // north, right of corridor
   lintel(-1.5, 4, 1.5, 4);
-  wall(-6, -8, -6, 4, M.wall2);              // west
+  wall(-6, -8, -6, -4.5, M.wall2);           // west, before lobby door
+  lintel(-6, -4.5, -6, -3);
+  wall(-6, -3, -6, 4, M.wall2);              // west, after lobby door
   wall(6, -8, 6, 4, M.wall2);                // east
   // wainscot strips
   const wain1 = box(12, 1.0, 0.06, M.wainscot, 0, 0.5, -7.86); scene.add(wain1);
@@ -156,6 +158,11 @@ export function buildLevel(scene) {
   wall(4, 20, 4, 26, M.wall2);
   wall(-4, 26, 4, 26, M.wall2);
 
+  /* ---------------- Safe lobby room (west of the hall)  x:-8.5..-6  z:-6..-2 ---------------- */
+  wall(-8.5, -6, -6, -6, M.wall);
+  wall(-8.5, -2, -6, -2, M.wall);
+  wall(-8.5, -6, -8.5, -2, M.wall);
+
   /* ---------------- Entrance porch (victory alcove) ---------------- */
   const porchFloor = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.1, 2.6), M.floor);
   porchFloor.position.set(0, -0.05, -9.3); scene.add(porchFloor);
@@ -166,7 +173,7 @@ export function buildLevel(scene) {
 
   /* ---------------- Doors ---------------- */
   function makeDoor(o) {
-    const { x, z, axis, width, dir = 1, swingDir = 1, locked = false, label = 'Door', isMain = false } = o;
+    const { x, z, axis, width, dir = 1, swingDir = 1, locked = false, label = 'Door', isMain = false, noAuto = false } = o;
     const group = new THREE.Group(); group.position.set(x, 0, z); scene.add(group);
     const pivot = new THREE.Group(); group.add(pivot);
     const panel = axis === 'x'
@@ -183,7 +190,7 @@ export function buildLevel(scene) {
     colliders.push(c);
     occluders.push(panel);
     const door = {
-      group, pivot, panel, collider: c, locked, label, isMain,
+      group, pivot, panel, collider: c, locked, label, isMain, noAuto,
       angle: 0, target: 0, swingDir,
       center: new THREE.Vector3(
         x + (axis === 'x' ? dir * width / 2 : 0), 1.2,
@@ -193,6 +200,7 @@ export function buildLevel(scene) {
     return door;
   }
 
+  makeDoor({ x: -6, z: -4.5, axis: 'z', width: 1.5, dir: 1, swingDir: 1, label: 'Lobby door', noAuto: true });
   makeDoor({ x: -1.5, z: 9.75, axis: 'z', width: 1.5, dir: 1, swingDir: -1, label: 'Office door' });
   makeDoor({ x: 1.5, z: 9.75, axis: 'z', width: 1.5, dir: 1, swingDir: 1, label: 'SWT room door' });
   const mainL = makeDoor({ x: -1.25, z: -8, axis: 'x', width: 1.25, dir: 1, swingDir: 1, locked: true, label: 'Entrance doors', isMain: true });
@@ -235,6 +243,7 @@ export function buildLevel(scene) {
   }
 
   addLight(0, 2.95, -2, 0xd6e6d2, 46, 'flicker');       // hall
+  addLight(-7.2, 2.7, -4, 0xd8c9a4, 20, 'steady');      // lobby (warm, safe)
   addLight(0, 2.95, 7.5, 0xcfe0d0, 30, 'heavy');        // corridor S
   addLight(0, 2.95, 16.5, 0xcfe0d0, 30, 'heavy');       // corridor N
   addLight(-5.5, 2.95, 10.5, 0xd2e2cc, 22, 'steady');   // office A
@@ -319,6 +328,28 @@ export function buildLevel(scene) {
     blood(x, z, 0.7);
     addCollider(x - 0.7, z - 0.7, x + 0.7, z + 0.7);
   }
+
+  /* Lobby dressing — cozy safe room */
+  const couchMat = new THREE.MeshStandardMaterial({ color: 0x4a3a2c, roughness: 0.95 });
+  scene.add(box(0.62, 0.32, 1.7, couchMat, -7.95, 0.28, -4));       // couch seat
+  scene.add(box(0.16, 0.78, 1.7, couchMat, -8.3, 0.55, -4));        // couch back
+  scene.add(box(0.62, 0.26, 0.16, couchMat, -7.95, 0.53, -3.2));    // armrest N
+  scene.add(box(0.62, 0.26, 0.16, couchMat, -7.95, 0.53, -4.8));    // armrest S
+  addCollider(-8.42, -4.95, -7.5, -3.05);
+  desk(-7.2, -2.55, 0.62, 0.5, M.woodDark);                          // side table
+  scene.add(box(0.04, 0.32, 0.04, M.metal, -7.2, 0.98, -2.55));      // lamp pole
+  scene.add(box(0.2, 0.14, 0.2,
+    new THREE.MeshStandardMaterial({ color: 0x6b5a3a, emissive: 0xd8c9a4, emissiveIntensity: 0.8, roughness: 0.9 }),
+    -7.2, 1.2, -2.55));                                              // lamp shade
+  scene.add(box(0.24, 0.26, 0.24,
+    new THREE.MeshStandardMaterial({ color: 0x5a3428, roughness: 0.95 }), -6.45, 0.13, -5.55)); // plant pot
+  scene.add(box(0.3, 0.34, 0.3,
+    new THREE.MeshStandardMaterial({ color: 0x2c4028, roughness: 1 }), -6.45, 0.42, -5.55));    // plant
+  addCollider(-6.65, -5.75, -6.25, -5.35);
+  const paintFrame = box(0.78, 0.58, 0.04, M.woodDark, -7.1, 1.85, -2.15); scene.add(paintFrame);
+  scene.add(box(0.66, 0.46, 0.05,
+    new THREE.MeshStandardMaterial({ color: 0x1e2a22, roughness: 1 }), -7.1, 1.85, -2.16));
+  papers(-6.7, -3.1, 2);
 
   /* Entrance hall dressing */
   desk(3.6, 0.2, 2.6, 1.1);                    // reception desk
@@ -455,7 +486,7 @@ export function buildLevel(scene) {
   zombieSpawns.push({ pos: new THREE.Vector3(5, 0, 9.5), crawler: false });
   zombieSpawns.push({ pos: new THREE.Vector3(0.5, 0, 22.5), crawler: false });
 
-  const playerSpawn = { pos: new THREE.Vector3(0, 0, -5), yaw: 0 };
+  const playerSpawn = { pos: new THREE.Vector3(-7.3, 0, -3.75), yaw: Math.PI / 2 };
 
   function updatePickups(t) {
     for (const p of pickups) {

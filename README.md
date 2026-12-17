@@ -43,9 +43,10 @@ Click the canvas (or the pause overlay) to re-capture the mouse after Esc.
 
 ## What's in the demo
 
-- **Level** — a section of the R.P.D.: entrance hall with reception desk, corridor with
-  flickering fluorescents, two offices, and a save room with a typewriter. Openable doors,
-  corpses, blood, papers, dark green/black palette, fog, film grain.
+- **Level** — a section of the R.P.D.: a small safe lobby room to get your bearings, the
+  entrance hall with reception desk, corridor with flickering fluorescents, two offices, and a
+  save room with a typewriter. Openable doors, corpses, blood, papers, dark green/black palette,
+  fog, film grain.
 - **Weapons** — pistol (headshots deal 2.5× damage with a critical-hit sound cue), knife
   (stuns and knocks zombies back, slow swing), shotgun (found in the east office; 7 pellets,
   devastating up close, shell-by-shell reload). Limited ammo economy: ~20–30 pistol rounds and

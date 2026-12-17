@@ -119,7 +119,7 @@ const after = await page.evaluate(() => ({
   z: window.__re2.player.pos.z,
   zombies: window.__re2.zombies.aliveCount,
 }));
-check('restart restores checkpoint', after.over === false && after.hp === 100 && after.z === -5 && after.zombies === 5,
+check('restart restores checkpoint', after.over === false && after.hp === 100 && Math.abs(after.z + 3.75) < 0.01 && after.zombies === 5,
   JSON.stringify(after));
 
 console.log('errors:', errors.length ? errors : 'none');

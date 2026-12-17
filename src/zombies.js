@@ -109,7 +109,7 @@ class Zombie {
 
   tryOpenDoors() {
     for (const d of this.world.doors) {
-      if (d.locked || d.target > 0.5) continue;
+      if (d.locked || d.noAuto || d.target > 0.5) continue;
       if (tmp.copy(d.center).setY(0).distanceTo(tmp2.copy(this.pos).setY(0)) < 1.25) {
         this.world.toggleDoor(d, true);
       }
