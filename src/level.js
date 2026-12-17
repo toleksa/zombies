@@ -56,7 +56,6 @@ const M = {
   wall: new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.95 }),
   wall2: new THREE.MeshStandardMaterial({ map: wallTex2, roughness: 0.95 }),
   ceiling: new THREE.MeshStandardMaterial({ color: 0x141a16, roughness: 1 }),
-  wainscot: new THREE.MeshStandardMaterial({ color: 0x1a211c, roughness: 0.9 }),
   wood: new THREE.MeshStandardMaterial({ color: 0x3a2f23, roughness: 0.85 }),
   woodDark: new THREE.MeshStandardMaterial({ color: 0x28211a, roughness: 0.85 }),
   door: new THREE.MeshStandardMaterial({ color: 0x3c3226, roughness: 0.8 }),
@@ -128,9 +127,6 @@ export function buildLevel(scene) {
   lintel(-6, -4.5, -6, -3);
   wall(-6, -3, -6, 4, M.wall2);              // west, after lobby door
   wall(6, -8, 6, 4, M.wall2);                // east
-  // wainscot strips
-  const wain1 = box(12, 1.0, 0.06, M.wainscot, 0, 0.5, -7.86); scene.add(wain1);
-  const wain2 = box(0.06, 1.0, 12, M.wainscot, -5.86, 0.5, -2); scene.add(wain2);
 
   /* ---------------- Corridor  x:-1.5..1.5  z:4..20 ---------------- */
   wall(-1.5, 4, -1.5, 9.75, M.wall2);        // west corridor, before office A door
