@@ -1,4 +1,7 @@
 # Build a high-quality zombie for the RE2 browser clone and export a GLB.
+# Reference: /workspace/zombies/zombie1.png — gaunt emaciated zombie, pale
+# sallow skin, sunken eyes, balding with hair at the sides, torn reddish
+# t-shirt, faded blue jeans, red-brown work boots.
 # Run headless:  /workspace/blender/blender -b -noaudio --python make_zombie.py
 # Outputs:
 #   /workspace/zombies/public/assets/zombie.glb   (game asset, ~1.8 m, feet at y=0)
@@ -62,100 +65,127 @@ def tilt_x(obj, deg, center):
     obj.data.update()
 
 # ---------------------------------------------------------------- body parts
-skin_parts, cloth_parts, eye_parts, hair_parts = [], [], [], []
+# (-Y is front; the model stands ~1.76 m before normalization to 1.8 m)
+skin_parts, shirt_parts, pants_parts, boot_parts, eye_parts, hair_parts = [], [], [], [], [], []
 
-# torso, hunched ~12 deg forward (-Y is front)
-torso = sphere("torso", 1.0, (0, -0.02, 1.22), scale=(0.17, 0.115, 0.27))
-tilt_x(torso, 12, (0, -0.02, 1.22))
+# --- torso: narrow ribcage + waist, hunched ~10 deg forward
+torso = sphere("torso", 1.0, (0, -0.02, 1.26), scale=(0.150, 0.100, 0.26))
+tilt_x(torso, 10, (0, -0.02, 1.26))
 skin_parts.append(torso)
+# waist connecting ribcage to pelvis (gaunt, narrow)
+skin_parts.append(taper("waist", 0.115, 0.105, 0.30, (0, -0.01, 0.92), (0, -0.06, 1)))
+# pelvic mass
+skin_parts.append(sphere("pelvis", 1.0, (0, 0.0, 0.90), scale=(0.130, 0.100, 0.11)))
+# narrow sloped shoulders
+for s in (1, -1):
+    skin_parts.append(blob("shoulder.%d" % s, 0.075, (0.120 * s, -0.02, 1.43),
+                           scale=(0.075, 0.065, 0.045)))
 
-# shoulder mass / hump
-skin_parts.append(blob("shoulders", 0.14, (0, -0.01, 1.42), scale=(1.45, 1.0, 0.55)))
-
-# pelvis
-skin_parts.append(sphere("pelvis", 1.0, (0, 0, 0.93), scale=(0.155, 0.115, 0.13)))
-
-# neck + head thrust forward, tilted down
-skin_parts.append(taper("neck", 0.055, 0.05, 0.14, (0, 0.0, 1.47), (0, 0.25, 1)))
-head = sphere("head", 0.115, (0, -0.055, 1.64), scale=(1.0, 1.08, 1.12))
-tilt_x(head, 10, (0, -0.055, 1.64))
+# --- neck + head thrust forward and tilted down (gaunt)
+skin_parts.append(taper("neck", 0.046, 0.042, 0.18, (0, -0.02, 1.45), (0, -0.30, 1)))
+head = sphere("head", 0.110, (0, -0.06, 1.63), scale=(0.88, 0.95, 1.15))
+tilt_x(head, 10, (0, -0.06, 1.63))
 skin_parts.append(head)
+# brow ridge (shade over sunken eyes)
+skin_parts.append(blob("brow", 1.0, (0, -0.145, 1.685), scale=(0.070, 0.024, 0.020)))
+# nose
+skin_parts.append(blob("nose", 1.0, (0, -0.160, 1.645), scale=(0.018, 0.026, 0.030)))
+# gaunt jaw / chin
+skin_parts.append(blob("jaw", 1.0, (0, -0.105, 1.555), scale=(0.055, 0.065, 0.048)))
+# cheekbones
+for s in (1, -1):
+    skin_parts.append(blob("cheek.%d" % s, 1.0, (0.055 * s, -0.135, 1.615),
+                           scale=(0.024, 0.024, 0.030)))
+# protruding ears
+for s in (1, -1):
+    skin_parts.append(blob("ear.%d" % s, 1.0, (0.098 * s, -0.045, 1.635),
+                           scale=(0.016, 0.038, 0.050)))
 
-# jaw (slightly open, slack)
-skin_parts.append(blob("jaw", 0.075, (0, -0.10, 1.575), scale=(1.0, 1.0, 0.55)))
-
+# --- arms: thin, long, hanging with a slight outward bend, claw hands
 def arm(side):
     s = 1 if side > 0 else -1
-    sh = (0.185 * s, -0.02, 1.40)
-    up_dir = Vector((0.22 * s, -0.9, -0.28)).normalized()
-    skin_parts.append(taper("uparm.%d" % side, 0.052, 0.043, 0.30, sh, up_dir))
-    elbow = Vector(sh) + up_dir * 0.29
-    fo_dir = Vector((0.10 * s, -0.92, 0.12)).normalized()
-    skin_parts.append(taper("foarm.%d" % side, 0.043, 0.034, 0.28, elbow, fo_dir))
-    wrist = elbow + fo_dir * 0.27
-    skin_parts.append(blob("hand.%d" % side, 0.05, wrist + fo_dir * 0.02,
-                           scale=(0.85, 1.15, 0.7)))
-    # claw fingers
-    for k in range(3):
-        cd = (fo_dir + Vector((random.uniform(-0.25, 0.25), -0.35,
-                               random.uniform(-0.35, 0.05)))).normalized()
-        start = wrist + fo_dir * 0.055 + Vector((random.uniform(-0.02, 0.02), 0,
-                                                 random.uniform(-0.02, 0.02)))
-        skin_parts.append(taper("claw.%d.%d" % (side, k), 0.013, 0.004, 0.07, start, cd))
-    # sleeve over upper arm (cloth shell)
-    cloth_parts.append(taper("sleeve.%d" % side, 0.063, 0.052, 0.22, sh, up_dir))
+    sh = (0.155 * s, -0.02, 1.415)
+    up_dir = Vector((0.10 * s, -0.20, -1.0)).normalized()
+    skin_parts.append(taper("uparm.%d" % side, 0.044, 0.036, 0.34, sh, up_dir))
+    elbow = Vector(sh) + up_dir * 0.33
+    fo_dir = Vector((0.05 * s, -0.28, -1.0)).normalized()
+    skin_parts.append(taper("foarm.%d" % side, 0.036, 0.029, 0.31, elbow, fo_dir))
+    wrist = elbow + fo_dir * 0.30
+    # gaunt hand: long and flat
+    hand_dir = fo_dir
+    skin_parts.append(blob("hand.%d" % side, 1.0, wrist + hand_dir * 0.050,
+                           scale=(0.034, 0.050, 0.078)))
+    # long claw fingers
+    for k in range(4):
+        lat = (k - 1.5) / 1.5
+        cd = (hand_dir + Vector((lat * 0.22, -0.15, -0.25))).normalized()
+        start = wrist + hand_dir * 0.10 + Vector((lat * 0.028, 0, 0))
+        skin_parts.append(taper("claw.%d.%d" % (side, k), 0.011, 0.004, 0.075, start, cd))
+    # torn short sleeve shell
+    shirt_parts.append(taper("sleeve.%d" % side, 0.062, 0.052, 0.22, sh, up_dir))
 
 arm(1)
 arm(-1)
 
+# --- legs: long, thin; jeans + boots
 def leg(side, bend):
     s = 1 if side > 0 else -1
-    hip = (0.095 * s, 0.0, 0.92)
-    th_dir = Vector((0.10 * s, -0.25 * bend, -1.0)).normalized()
-    skin_parts.append(taper("thigh.%d" % side, 0.078, 0.06, 0.44, hip, th_dir))
-    knee = Vector(hip) + th_dir * 0.43
-    sh_dir = Vector((-0.02 * s, 0.22 * bend, -1.0)).normalized()
-    skin_parts.append(taper("shin.%d" % side, 0.06, 0.045, 0.42, knee, sh_dir))
-    ankle = knee + sh_dir * 0.41
-    skin_parts.append(sphere("foot.%d" % side, 1.0,
+    hip = (0.082 * s, 0.0, 0.89)
+    th_dir = Vector((0.06 * s, -0.16 * bend, -1.0)).normalized()
+    skin_parts.append(taper("thigh.%d" % side, 0.066, 0.054, 0.46, hip, th_dir))
+    knee = Vector(hip) + th_dir * 0.45
+    sh_dir = Vector((-0.02 * s, 0.13 * bend, -1.0)).normalized()
+    skin_parts.append(taper("shin.%d" % side, 0.054, 0.044, 0.43, knee, sh_dir))
+    ankle = knee + sh_dir * 0.42
+    # boot foot
+    boot_parts.append(sphere("foot.%d" % side, 1.0,
                              (ankle.x, ankle.y - 0.05, 0.05),
-                             scale=(0.062, 0.13, 0.05)))
-    # pant legs (cloth shells) + knee blob
-    cloth_parts.append(taper("pantA.%d" % side, 0.089, 0.076, 0.34, hip, th_dir))
-    cloth_parts.append(taper("pantB.%d" % side, 0.076, 0.063, 0.30,
+                             scale=(0.056, 0.125, 0.05)))
+    # boot cuff around the ankle
+    boot_parts.append(blob("boot.%d" % side, 1.0,
+                           (ankle.x, ankle.y - 0.015, 0.10),
+                           scale=(0.060, 0.075, 0.085)))
+    # jeans: thighs full length, shins torn mid-calf (ragged cuffs)
+    pants_parts.append(taper("pantA.%d" % side, 0.080, 0.070, 0.44, hip, th_dir))
+    pants_parts.append(taper("pantB.%d" % side, 0.070, 0.062, 0.28,
                              knee + sh_dir * 0.02, sh_dir))
-    cloth_parts.append(blob("pantK.%d" % side, 0.072, (knee.x, knee.y, knee.z), seg=12, ring=8))
+    pants_parts.append(blob("pantK.%d" % side, 0.075, (knee.x, knee.y, knee.z), seg=12, ring=8))
 
 leg(1, 0.6)
 leg(-1, 1.0)
 
-# pants hip + shirt torso shell + shirt shoulders
-cloth_parts.append(sphere("pantsHip", 1.0, (0, 0, 0.93), scale=(0.165, 0.125, 0.14)))
-shirt = sphere("shirt", 1.0, (0, -0.025, 1.22), scale=(0.19, 0.135, 0.26))
-tilt_x(shirt, 12, (0, -0.025, 1.22))
-cloth_parts.append(shirt)
-cloth_parts.append(blob("shirtShoulders", 0.14, (0, -0.015, 1.425), scale=(1.42, 1.0, 0.46)))
-# torn hem: jagged strips hanging from the shirt bottom
+# --- t-shirt: torso shell + narrow shoulder cap + torn hem
+pants_parts.append(sphere("pantsHip", 1.0, (0, 0, 0.91), scale=(0.148, 0.115, 0.13)))
+shirt = sphere("shirt", 1.0, (0, -0.02, 1.25), scale=(0.200, 0.150, 0.315))
+tilt_x(shirt, 10, (0, -0.02, 1.25))
+shirt_parts.append(shirt)
+# baggy hem skirt down over the hips (torn, slightly flared)
+shirt_parts.append(taper("shirtSkirt", 0.175, 0.155, 0.26, (0, -0.015, 0.88), (0, 0.03, 1)))
+shirt_parts.append(blob("shirtShoulders", 1.0, (0, -0.015, 1.435), scale=(0.215, 0.135, 0.095)))
 for k in range(7):
     a = k / 7 * 2 * math.pi
-    hx, hy = 0.17 * math.cos(a), -0.025 + 0.115 * math.sin(a)
-    cloth_parts.append(taper("tatter.%d" % k, 0.028, 0.006, 0.12,
-                             (hx, hy, 1.04),
+    hx, hy = 0.155 * math.cos(a), -0.02 + 0.105 * math.sin(a)
+    shirt_parts.append(taper("tatter.%d" % k, 0.026, 0.005, 0.11,
+                             (hx, hy, 1.02),
                              (0.15 * math.cos(a), 0.15 * math.sin(a), -1.0)))
 
-# eyes + open mouth (kept separate: too small for voxel remesh)
+# --- face details kept separate (too small for voxel remesh):
+# sunken dark eyes + open grimacing mouth
 for s in (1, -1):
-    eye_parts.append(blob("eye.%d" % s, 0.022, (0.05 * s, -0.185, 1.66), seg=10, ring=8))
-eye_parts.append(blob("mouth", 1.0, (0, -0.19, 1.585), scale=(0.05, 0.04, 0.035), seg=10, ring=8))
+    eye_parts.append(blob("eye.%d" % s, 0.017, (0.045 * s, -0.146, 1.655), seg=10, ring=8))
+eye_parts.append(blob("mouth", 1.0, (0, -0.150, 1.572), scale=(0.030, 0.024, 0.022), seg=10, ring=8))
 
 # eye anchor empties (exported into the GLB so the game can place boss eyes)
 for s in (1, -1):
     e = bpy.data.objects.new("eyeL" if s > 0 else "eyeR", None)
-    e.location = (0.05 * s, -0.19, 1.66)
+    e.location = (0.045 * s, -0.165, 1.655)
     scene.collection.objects.link(e)
 
-# hair cap on top/back of head
-hair_parts.append(blob("hair", 1.0, (0, -0.03, 1.70), scale=(0.125, 0.135, 0.08)))
+# --- balding hair: thin patches at the sides and back of the skull only
+hair_parts.append(blob("hairSide.1", 1.0, (0.080, -0.015, 1.650), scale=(0.030, 0.075, 0.055)))
+hair_parts.append(blob("hairSide.-1", 1.0, (-0.080, -0.015, 1.650), scale=(0.030, 0.075, 0.055)))
+hair_parts.append(blob("hairBack", 1.0, (0, 0.030, 1.665), scale=(0.078, 0.045, 0.065)))
+hair_parts.append(blob("hairNape", 1.0, (0, 0.040, 1.585), scale=(0.060, 0.035, 0.050)))
 # ------------------------------------------------- join + organic voxel remesh
 def join_group(parts, name):
     bpy.ops.object.select_all(action='DESELECT')
@@ -167,11 +197,6 @@ def join_group(parts, name):
     obj.name = name
     return obj
 
-body = join_group(skin_parts, "body_raw")
-clothes = join_group(cloth_parts, "clothes_raw")
-for o in eye_parts + hair_parts:
-    print("DBG pre-join", o.name, [round(x, 3) for x in o.matrix_world.translation])
-
 def remesh(obj, voxel):
     m = obj.modifiers.new("remesh", 'REMESH')
     m.mode = 'VOXEL'
@@ -180,21 +205,33 @@ def remesh(obj, voxel):
     activate(obj)
     bpy.ops.object.shade_smooth()
 
-remesh(body, 0.014)
-remesh(clothes, 0.014)
+# each garment group is joined + remeshed separately so it keeps its own
+# material slot through the final join
+body = join_group(skin_parts, "body")
+shirt_grp = join_group(shirt_parts, "shirt")
+pants_grp = join_group(pants_parts, "pants")
+boots_grp = join_group(boot_parts, "boots")
+remesh(body, 0.012)
+remesh(shirt_grp, 0.012)
+remesh(pants_grp, 0.012)
+remesh(boots_grp, 0.012)
 for o in eye_parts + hair_parts:
     activate(o)
     bpy.ops.object.shade_smooth()
 
-print("PARTS OK: body=%d faces, clothes=%d faces"
-      % (len(body.data.polygons), len(clothes.data.polygons)))
+print("PARTS OK: body=%d shirt=%d pants=%d boots=%d"
+      % (len(body.data.polygons), len(shirt_grp.data.polygons),
+         len(pants_grp.data.polygons), len(boots_grp.data.polygons)))
 
 # ------------------------------------------------- materials (pre-bake)
-def make_mat(name, base_hex, mottle_hex, dark_hex, rough, noise_scale, blood=False):
-    if isinstance(base_hex, str):
-        base_hex = hex3(base_hex)
-    if isinstance(mottle_hex, str):
-        mottle_hex = hex3(mottle_hex)
+def _s2l(c):
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+def hex3(h):
+    h = h.lstrip('#')
+    return tuple(_s2l(int(h[i:i + 2], 16) / 255.0) for i in (0, 2, 4))
+
+def make_mat(name, base_hex, mottle_hex, rough, noise_scale, grime=False):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     nt = mat.node_tree
@@ -208,53 +245,53 @@ def make_mat(name, base_hex, mottle_hex, dark_hex, rough, noise_scale, blood=Fal
     noise.inputs['Scale'].default_value = noise_scale
     noise.inputs['Detail'].default_value = 6.0
     ramp = nt.nodes.new('ShaderNodeValToRGB'); ramp.location = (-150, 0)
-    ramp.color_ramp.elements[0].color = base_hex + (1,)
-    ramp.color_ramp.elements[1].color = mottle_hex + (1,)
+    ramp.color_ramp.elements[0].color = hex3(base_hex) + (1,)
+    ramp.color_ramp.elements[1].color = hex3(mottle_hex) + (1,)
     nt.links.new(noise.outputs['Fac'], ramp.inputs['Fac'])
     color_src = ramp.outputs['Color']
-    if blood:
-        bn = nt.nodes.new('ShaderNodeTexNoise'); bn.location = (-400, -300)
-        bn.inputs['Scale'].default_value = 3.5
-        bn.inputs['Detail'].default_value = 4.0
-        br = nt.nodes.new('ShaderNodeValToRGB'); br.location = (-150, -300)
-        br.color_ramp.elements[0].position = 0.56
-        br.color_ramp.elements[0].color = (0, 0, 0, 1)
-        br.color_ramp.elements[1].position = 0.68
-        br.color_ramp.elements[1].color = (1, 1, 1, 1)
-        nt.links.new(bn.outputs['Fac'], br.inputs['Fac'])
+    if grime:
+        # sparse dark grime/blood stains
+        gn = nt.nodes.new('ShaderNodeTexNoise'); gn.location = (-400, -300)
+        gn.inputs['Scale'].default_value = 3.0
+        gn.inputs['Detail'].default_value = 4.0
+        gr = nt.nodes.new('ShaderNodeValToRGB'); gr.location = (-150, -300)
+        gr.color_ramp.elements[0].position = 0.56
+        gr.color_ramp.elements[0].color = (0, 0, 0, 1)
+        gr.color_ramp.elements[1].position = 0.68
+        gr.color_ramp.elements[1].color = (1, 1, 1, 1)
+        nt.links.new(gn.outputs['Fac'], gr.inputs['Fac'])
         mix = nt.nodes.new('ShaderNodeMixRGB'); mix.location = (100, -100)
         mix.blend_type = 'MIX'
-        mix.inputs['Color2'].default_value = (0.32, 0.08, 0.06, 1)  # dried blood
-        nt.links.new(br.outputs['Color'], mix.inputs['Fac'])
+        mix.inputs['Color2'].default_value = (0.16, 0.05, 0.04, 1)  # dried blood/grime
+        nt.links.new(gr.outputs['Color'], mix.inputs['Fac'])
         nt.links.new(color_src, mix.inputs['Color1'])
         color_src = mix.outputs['Color']
     nt.links.new(color_src, p.inputs['Base Color'])
     return mat
 
-def _s2l(c):
-    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+# reference palette: sallow skin, rust-red t-shirt, faded blue jeans,
+# red-brown work boots, dark sockets, gray-brown thin hair
+mat_skin = make_mat("Skin", '#8f8468', '#a39878', 0.75, 8.0, grime=True)
+mat_shirt = make_mat("Shirt", '#8a5240', '#6e3f31', 0.95, 24.0, grime=True)
+mat_pants = make_mat("Pants", '#566074', '#424b5e', 0.95, 24.0)
+mat_boots = make_mat("Boots", '#7e4630', '#63361f', 0.8, 18.0)
+mat_dark = make_mat("Dark", '#161210', '#221a15', 0.4, 8.0)
+mat_hair = make_mat("Hair", '#332b23', '#443a2f', 0.85, 15.0)
 
-def hex3(h):
-    h = h.lstrip('#')
-    return tuple(_s2l(int(h[i:i + 2], 16) / 255.0) for i in (0, 2, 4))
-
-mat_skin = make_mat("Skin", hex3('#667a5c'), hex3('#7f9470'), hex3('#4c5546'), 0.7, 7.0, blood=True)
-mat_cloth = make_mat("Cloth", hex3('#37332c'), hex3('#454036'), hex3('#2b2823'), 0.95, 30.0)
-mat_dark = make_mat("Dark", hex3('#191411'), hex3('#241c16'), hex3('#100c0a'), 0.4, 8.0)
-mat_hair = make_mat("Hair", hex3('#2b211a'), hex3('#3a2d22'), hex3('#201812'), 0.8, 15.0)
-
-# assign per part (body=skin, clothes=cloth, eyes/mouth=dark, hair=hair)
+# assign materials per part
 body.data.materials.clear(); body.data.materials.append(mat_skin)
-clothes.data.materials.clear(); clothes.data.materials.append(mat_cloth)
+shirt_grp.data.materials.clear(); shirt_grp.data.materials.append(mat_shirt)
+pants_grp.data.materials.clear(); pants_grp.data.materials.append(mat_pants)
+boots_grp.data.materials.clear(); boots_grp.data.materials.append(mat_boots)
 for o in eye_parts:
     o.data.materials.clear(); o.data.materials.append(mat_dark)
 for o in hair_parts:
     o.data.materials.clear(); o.data.materials.append(mat_hair)
 
-# merge into one mesh carrying all three material slots
+# merge into one mesh carrying every material slot
 bpy.ops.object.select_all(action='DESELECT')
 body.select_set(True)
-for o in [clothes] + eye_parts + hair_parts:
+for o in [shirt_grp, pants_grp, boots_grp] + eye_parts + hair_parts:
     o.select_set(True)
 bpy.context.view_layer.objects.active = body
 bpy.ops.object.join()
@@ -285,7 +322,7 @@ print("GEOM OK: verts=%d faces=%d" % (len(me.vertices), len(me.polygons)))
 
 # ------------------------------------------------- bake target image
 bake_img = bpy.data.images.new("zombie_tex", 2048, 2048, alpha=False)
-for mat in (mat_skin, mat_cloth, mat_dark, mat_hair):
+for mat in (mat_skin, mat_shirt, mat_pants, mat_boots, mat_dark, mat_hair):
     nt = mat.node_tree
     node = nt.nodes.new('ShaderNodeTexImage')
     node.image = bake_img
