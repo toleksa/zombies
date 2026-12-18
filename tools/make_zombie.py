@@ -17,6 +17,7 @@ scene = bpy.context.scene
 OUT_GLB = "/workspace/zombies/public/assets/zombie.glb"
 OUT_BLEND = "/workspace/zombies/tools/zombie.blend"
 PREVIEW_DIR = "/workspace/zombies/tools"
+TEX_DIR = "/workspace/zombies/tools/tex"
 os.makedirs(os.path.dirname(OUT_GLB), exist_ok=True)
 os.makedirs(PREVIEW_DIR, exist_ok=True)
 
@@ -231,7 +232,8 @@ def hex3(h):
     h = h.lstrip('#')
     return tuple(_s2l(int(h[i:i + 2], 16) / 255.0) for i in (0, 2, 4))
 
-def make_mat(name, base_hex, mottle_hex, rough, noise_scale, grime=False):
+def make_mat(name, base_hex, mottle_hex, rough, noise_scale, grime=False,
+             tex=None, tex_scale=6.0, tint=None):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     nt = mat.node_tree
@@ -249,6 +251,35 @@ def make_mat(name, base_hex, mottle_hex, rough, noise_scale, grime=False):
     ramp.color_ramp.elements[1].color = hex3(mottle_hex) + (1,)
     nt.links.new(noise.outputs['Fac'], ramp.inputs['Fac'])
     color_src = ramp.outputs['Color']
+    if tex:
+        # generated Z-Image texture projected through object coordinates so
+        # it maps consistently over the whole body; multiply a low-contrast
+        # noise tint over it to break up the tiling
+        tc = nt.nodes.new('ShaderNodeTexCoord'); tc.location = (-900, 200)
+        mp = nt.nodes.new('ShaderNodeMapping'); mp.location = (-720, 200)
+        mp.inputs['Scale'].default_value = (tex_scale, tex_scale, tex_scale)
+        nt.links.new(tc.outputs['Object'], mp.inputs['Vector'])
+        img = nt.nodes.new('ShaderNodeTexImage'); img.location = (-540, 200)
+        img.image = bpy.data.images.load(os.path.join(TEX_DIR, tex))
+        img.extension = 'REPEAT'
+        nt.links.new(mp.outputs['Vector'], img.inputs['Vector'])
+        var = nt.nodes.new('ShaderNodeValToRGB'); var.location = (-300, 300)
+        var.color_ramp.elements[0].color = (0.72, 0.72, 0.72, 1)
+        var.color_ramp.elements[1].color = (1.15, 1.15, 1.15, 1)
+        nt.links.new(noise.outputs['Fac'], var.inputs['Fac'])
+        mixv = nt.nodes.new('ShaderNodeMixRGB'); mixv.location = (-100, 250)
+        mixv.blend_type = 'MULTIPLY'
+        mixv.inputs['Fac'].default_value = 1.0
+        nt.links.new(img.outputs['Color'], mixv.inputs['Color1'])
+        nt.links.new(var.outputs['Color'], mixv.inputs['Color2'])
+        color_src = mixv.outputs['Color']
+        if tint:
+            mt = nt.nodes.new('ShaderNodeMixRGB'); mt.location = (60, 200)
+            mt.blend_type = 'MULTIPLY'
+            mt.inputs['Fac'].default_value = 1.0
+            mt.inputs['Color2'].default_value = hex3(tint) + (1,)
+            nt.links.new(color_src, mt.inputs['Color1'])
+            color_src = mt.outputs['Color']
     if grime:
         # sparse dark grime/blood stains
         gn = nt.nodes.new('ShaderNodeTexNoise'); gn.location = (-400, -300)
@@ -270,11 +301,17 @@ def make_mat(name, base_hex, mottle_hex, rough, noise_scale, grime=False):
     return mat
 
 # reference palette: sallow skin, rust-red t-shirt, faded blue jeans,
-# red-brown work boots, dark sockets, gray-brown thin hair
-mat_skin = make_mat("Skin", '#8f8468', '#a39878', 0.75, 8.0, grime=True)
-mat_shirt = make_mat("Shirt", '#8a5240', '#6e3f31', 0.95, 24.0, grime=True)
-mat_pants = make_mat("Pants", '#566074', '#424b5e', 0.95, 24.0)
-mat_boots = make_mat("Boots", '#7e4630', '#63361f', 0.8, 18.0)
+# red-brown work boots, dark sockets, gray-brown thin hair.
+# Z-Image-Turbo generated scans supply the surface detail; the noise ramps
+# only add variation on top.
+mat_skin = make_mat("Skin", '#8f8468', '#a39878', 0.75, 8.0, grime=True,
+                    tex='skin.png', tex_scale=5.0, tint='#c9beac')
+mat_shirt = make_mat("Shirt", '#8a5240', '#6e3f31', 0.95, 24.0, grime=True,
+                     tex='shirt.png', tex_scale=4.0, tint='#9a6e56')
+mat_pants = make_mat("Pants", '#566074', '#424b5e', 0.95, 24.0,
+                     tex='denim.png', tex_scale=5.0)
+mat_boots = make_mat("Boots", '#7e4630', '#63361f', 0.8, 18.0,
+                     tex='boots.png', tex_scale=4.0)
 mat_dark = make_mat("Dark", '#161210', '#221a15', 0.4, 8.0)
 mat_hair = make_mat("Hair", '#332b23', '#443a2f', 0.85, 15.0)
 

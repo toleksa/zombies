@@ -1,0 +1,154 @@
+{
+ "_meta": {
+  "title": "Z-Image Turbo texture generator"
+ },
+ "1": {
+  "class_type": "UnetLoaderGGUF",
+  "_meta": {
+   "title": "Load Z-Image Turbo GGUF"
+  },
+  "inputs": {
+   "unet_name": "gguf/z_image_turbo-Q4_K_M.gguf"
+  }
+ },
+ "2": {
+  "class_type": "CLIPLoader",
+  "_meta": {
+   "title": "Load Qwen3 text encoder"
+  },
+  "inputs": {
+   "clip_name": "qwen_3_4b_fp8_mixed.safetensors",
+   "type": "lumina2",
+   "device": "default"
+  }
+ },
+ "3": {
+  "class_type": "VAELoader",
+  "_meta": {
+   "title": "Load VAE"
+  },
+  "inputs": {
+   "vae_name": "ae.safetensors"
+  }
+ },
+ "4": {
+  "class_type": "CLIPTextEncode",
+  "_meta": {
+   "title": "Prompt",
+   "inputs": {
+    "text": [
+     "2",
+     0
+    ]
+   }
+  },
+  "inputs": {
+   "clip": [
+    "2",
+    0
+   ],
+   "text": "seamless tileable texture of a badly worn dirty rust-red cotton t-shirt fabric, faded patchy reddish-brown color, large dark grime stains and dried blood patches, several small torn holes, frayed loose threads, dirty sweat discoloration around collar area, flat even lighting, fabric fills the entire frame, no objects, photographic material scan, high detail"
+  }
+ },
+ "5": {
+  "class_type": "EmptySD3LatentImage",
+  "_meta": {
+   "title": "Latent size"
+  },
+  "inputs": {
+   "width": 1024,
+   "height": 1024,
+   "batch_size": 1
+  }
+ },
+ "6": {
+  "class_type": "ModelSamplingAuraFlow",
+  "_meta": {
+   "title": "Model sampling",
+   "inputs": {
+    "model": [
+     "1",
+     0
+    ]
+   }
+  },
+  "inputs": {
+   "model": [
+    "1",
+    0
+   ],
+   "shift": 3.0
+  }
+ },
+ "7": {
+  "class_type": "KSampler",
+  "_meta": {
+   "title": "Sample",
+   "inputs": {
+    "model": [
+     "6",
+     0
+    ]
+   }
+  },
+  "inputs": {
+   "model": [
+    "6",
+    0
+   ],
+   "positive": [
+    "4",
+    0
+   ],
+   "negative": [
+    "4",
+    0
+   ],
+   "latent_image": [
+    "5",
+    0
+   ],
+   "seed": 555,
+   "steps": 8,
+   "cfg": 1.0,
+   "sampler_name": "res_multistep",
+   "scheduler": "simple",
+   "denoise": 1.0
+  }
+ },
+ "8": {
+  "class_type": "VAEDecode",
+  "_meta": {
+   "title": "Decode",
+   "inputs": {
+    "samples": [
+     "7",
+     0
+    ]
+   }
+  },
+  "inputs": {
+   "samples": [
+    "7",
+    0
+   ],
+   "vae": [
+    "3",
+    0
+   ]
+  }
+ },
+ "9": {
+  "class_type": "SaveImage",
+  "_meta": {
+   "title": "Save image"
+  },
+  "inputs": {
+   "images": [
+    "8",
+    0
+   ],
+   "filename_prefix": "zombie_tex/shirt2"
+  }
+ }
+}
